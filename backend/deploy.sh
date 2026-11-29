@@ -17,6 +17,14 @@ gcloud iam service-accounts describe "$SA" >/dev/null 2>&1 || \
   gcloud iam service-accounts create "${SERVICE}-sa" --display-name="Trycho notes API"
 gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$SA" --role="roles/aiplatform.user" --condition=None >/dev/null
 
+# Nowe projekty: konto Cloud Build (domyślne konto Compute) musi móc czytać źródła i zapisywać obraz,
+# inaczej wdrożenie kończy się błędem "storage.objects.get denied".
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+BUILD_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+for ROLE in roles/storage.objectViewer roles/cloudbuild.builds.builder roles/artifactregistry.writer roles/logging.logWriter; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$BUILD_SA" --role="$ROLE" --condition=None >/dev/null
+done
+
 cp PROJECT_CONTEXT.md backend/PROJECT_CONTEXT.md
 trap 'rm -f backend/PROJECT_CONTEXT.md' EXIT
 

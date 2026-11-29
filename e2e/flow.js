@@ -134,7 +134,7 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   // data zajęć i czcionka odręczna
   await page.fill("#lecture-date", "2026-11-18");
   await page.waitForTimeout(300);
-  await page.click("#font-toggle"); await page.click("text=Pismo odręczne (Caveat)");
+  await page.click("#font-toggle"); await page.click("text=Pismo odręczne (Kalam, tytuły i tabele Times)");
   await page.waitForSelector(".doc.hand");
   ok("czcionka odręczna w podglądzie", await page.isVisible(".doc.hand"));
   await page.reload(); await page.waitForSelector("#lecture-date");

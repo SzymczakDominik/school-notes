@@ -61,7 +61,7 @@ node e2e/serve.js                                                               
 
 ## Data zajęć i czcionka
 - Każda notatka ma pole **Data zajęć** (domyślnie dzisiaj). Widać ją w liście notatek i w nagłówku PDF, a lista jest sortowana od najnowszych zajęć.
-- Przycisk **Aa Czcionka** w widoku notatki przełącza podgląd i PDF między Times (domyślnie) a pismem odręcznym (Caveat, licencja OFL w `frontend/fonts/LICENSE-Caveat.txt`). Systemowych czcionek iOS (np. Noteworthy, Bradley Hand) nie da się osadzić w PDF, dlatego użyłem czcionki dołączonej do aplikacji.
+- Przycisk **Aa Czcionka** w widoku notatki przełącza podgląd i PDF między Times (domyślnie) a pismem odręcznym (Kalam, licencja OFL w `frontend/fonts/LICENSE-Kalam.txt`; tytuły, nagłówki i tabele zostają w Times). Systemowych czcionek iOS (np. Noteworthy, Bradley Hand) nie da się osadzić w PDF, dlatego użyłem czcionki dołączonej do aplikacji.
 
 ## Uwagi
 - Duże materiały są wysyłane w częściach (po 4 strony). Ukończone części są zapamiętane — „Ponów próbę” wznawia od błędnej, bez utraty zdjęć.

@@ -5,8 +5,8 @@ import { cropBlob } from "./imaging.js";
 const FONT_SETS = {
   serif: { family: "LibSerif", scale: 1, files: [
     ["LiberationSerif-Regular.ttf", "normal"], ["LiberationSerif-Bold.ttf", "bold"], ["LiberationSerif-Italic.ttf", "italic"], ["LiberationSerif-BoldItalic.ttf", "bolditalic"]] },
-  hand: { family: "LibHand", scale: 1.3, files: [
-    ["Caveat-Regular.ttf", "normal"], ["Caveat-Bold.ttf", "bold"], ["Caveat-Regular.ttf", "italic"], ["Caveat-Bold.ttf", "bolditalic"]] },
+  hand: { family: "LibHand", scale: 1.0, files: [
+    ["Kalam-Regular.ttf", "normal"], ["Kalam-Bold.ttf", "bold"], ["Kalam-Regular.ttf", "italic"], ["Kalam-Bold.ttf", "bolditalic"]] },
 };
 const fontCache = {};
 
@@ -28,15 +28,19 @@ export async function buildPdf(opts) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const kind = opts.font === "hand" ? "hand" : "serif";
-  const FAM = FONT_SETS[kind].family, SC = FONT_SETS[kind].scale;
-  for (const [file, style, b64] of await loadFonts(kind)) {
-    const vfs = style + "-" + file;
-    doc.addFileToVFS(vfs, b64);
-    doc.addFont(vfs, FAM, style);
+  const SC = FONT_SETS[kind].scale, SERIF = FONT_SETS.serif.family, BODY = FONT_SETS[kind].family;
+  // Tytuł, nagłówki i tabele zawsze w Times (Liberation Serif); treść w wybranej czcionce.
+  for (const k of new Set(["serif", kind])) {
+    for (const [file, style, b64] of await loadFonts(k)) {
+      const vfs = k + style + "-" + file;
+      doc.addFileToVFS(vfs, b64);
+      doc.addFont(vfs, FONT_SETS[k].family, style);
+    }
   }
+  let cur = SERIF;
   const PW = 210, PH = 297, M = 18, TOP = 22, BOT = 20, CW = PW - 2 * M;
   let y = TOP;
-  const font = (b, i) => doc.setFont(FAM, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal");
+  const font = (b, i) => doc.setFont(cur, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal");
   const newPage = () => { doc.addPage(); y = TOP; };
   const need = (h) => { if (y + h > PH - BOT) newPage(); };
   const COLOR = { text: [28, 28, 30], warn: [176, 96, 0], muted: [110, 110, 115], blue: [10, 102, 214] };
@@ -91,17 +95,18 @@ export async function buildPdf(opts) {
   doc.setTextColor(...COLOR.muted); font(true, false); doc.setFontSize(9);
   doc.text(String(opts.subject || "").toUpperCase(), M, y); y += 6;
   doc.setTextColor(...COLOR.text);
-  paragraph([{ t: opts.title || "Notatka", b: true }], { size: 22 * SC, gap: 1, lh: 1.25 });
+  paragraph([{ t: opts.title || "Notatka", b: true }], { size: 22, gap: 1, lh: 1.25 });
   doc.setTextColor(...COLOR.muted); font(false, false); doc.setFontSize(9);
   doc.text((opts.lecture ? "Zajęcia: " + opts.lecture + "  ·  " : "") + "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 1.5); y += 7;
   doc.setDrawColor(210); doc.line(M, y, PW - M, y); y += 5;
 
+  cur = BODY;
   for (const b of parse(opts.body)) {
     if (b.type === "h") {
-      const size = ([0, 17, 15, 13, 12][b.level] || 12) * SC;
+      const size = [0, 17, 15, 13, 12][b.level] || 12;
       y += b.level <= 2 ? 3 : 1.5;
       need(size * 0.3528 * 2.5);
-      paragraph(b.runs.map((r) => ({ ...r, b: true })), { size, gap: 1.5, lh: 1.3 });
+      cur = SERIF; paragraph(b.runs.map((r) => ({ ...r, b: true })), { size, gap: 1.5, lh: 1.3 }); cur = BODY;
     } else if (b.type === "p") {
       paragraph(b.runs, b.caption ? { size: 9 * SC, base: { i: true, color: COLOR.muted }, gap: 3 } : {});
     } else if (b.type === "quote") {
@@ -135,7 +140,7 @@ export async function buildPdf(opts) {
       }
       y += 1.5;
     } else if (b.type === "table") {
-      drawTable(b);
+      cur = SERIF; drawTable(b); cur = BODY;
     } else if (b.type === "fig") {
       const f = await opts.figureFor(b.id);
       if (!f) { paragraph([{ t: `[brak ilustracji ${b.id} — do sprawdzenia]`, w: true }], { size: 9 * SC }); continue; }
@@ -153,7 +158,7 @@ export async function buildPdf(opts) {
 
   function drawTable(t) {
     const cols = t.head.length;
-    const size = 9.5 * SC, pad = 1.6, step = size * 0.3528 * 1.35;
+    const size = 9.5, pad = 1.6, step = size * 0.3528 * 1.35;
     // szerokości kolumn proporcjonalne do długości tekstu (z ograniczeniem)
     const len = Array.from({ length: cols }, (_, c) => Math.max(6, Math.min(40, Math.max(t.head[c].map((r) => r.t).join("").length, ...t.rows.map((r) => (r[c] || []).map((x) => x.t).join("").length)))));
     const sum = len.reduce((a, b) => a + b, 0);
@@ -179,6 +184,7 @@ export async function buildPdf(opts) {
     y += 4;
   }
 
+  cur = SERIF;
   const total = doc.getNumberOfPages();
   for (let p = 1; p <= total; p++) {
     doc.setPage(p); doc.setFontSize(8); font(false, false); doc.setTextColor(...COLOR.muted);

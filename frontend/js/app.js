@@ -406,7 +406,7 @@ async function viewNote(id) {
     const tools = h("div", { style: "display:flex;gap:8px;margin-bottom:12px" }, editBtn,
       h("button", { class: "btn sm sec", id: "font-toggle", onclick: () => actionSheet("Czcionka notatki i PDF", [
         { label: (note.font !== "hand" ? "✓ " : "") + "Times (szeryfowa, domyślna)", run: async () => { note.font = "serif"; await save(); render(); } },
-        { label: (note.font === "hand" ? "✓ " : "") + "Pismo odręczne (Caveat)", run: async () => { note.font = "hand"; await save(); render(); } },
+        { label: (note.font === "hand" ? "✓ " : "") + "Pismo odręczne (Kalam, tytuły i tabele Times)", run: async () => { note.font = "hand"; await save(); render(); } },
       ]) }, "Aa Czcionka"),
       editing ? h("button", { class: "btn sm sec", id: "insert-fig", onclick: () => figureSheet(ta) }, "🖼 Wstaw ilustrację") : null);
     app.append(tools);
