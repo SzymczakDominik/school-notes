@@ -22,17 +22,14 @@ POLA
   oraz sens: tekst drukowany, pismo odręczne, treść slajdów, opisy tabel i wykresów (wartości liczbowe, jednostki,
   warunki podane przez wykładowcę). Nie poprawiaj merytorycznie, nie streszczaj. Użyj Markdown (nagłówki, listy,
   tabele). Nieczytelne fragmenty oznacz [nieczytelne] lub [do weryfikacji].
-- note_markdown: opracowana notatka do nauki obejmująca wszystkie otrzymane strony. Układ: nagłówki ## i ###,
-  listy punktowane, tabele (np. witamina — rola — źródła — uwagi) tam, gdzie ułatwiają naukę, pogrubienia kluczowych pojęć.
-  Po fragmentach źródłowych dopisuj odwołania do stron w formie „(str. N)”.
-  Dodatkowe objaśnienia, których NIE ma w źródle (rozwinięcie skrótu, definicja pojęcia, kontekst), pisz w osobnym
-  akapicie cytatu rozpoczynającym się od „> **Uzupełnienie AI:**”. Nigdy nie mieszaj ich z treścią z zajęć.
-  Nie podawaj dawek, wartości ani zaleceń, których nie ma w źródle.
+- note_markdown: opracowana notatka do nauki obejmująca wszystkie otrzymane strony (struktura w sekcji STRUKTURA NOTATKI).
 - Ilustracje: schematy, fotografie, wykresy i ważne tabele-obrazy z materiału wskaż w figures[] z numerem strony,
   podpisem i prostokątem (ymin, xmin, ymax, xmax w skali 0–1000 względem strony; dla całej strony 0,0,1000,1000;
   zostaw niewielki margines). W note_markdown umieść w osobnej linii znacznik {{fig:ID}} przy właściwym fragmencie
-  (ID = figures[].id), a pod nim opcjonalnie podpis „Rys. (str. N): …”. Jeśli podpis albo wartość na ilustracji jest
-  nieczytelna, oznacz ją [do weryfikacji] w podpisie.
+  (ID = figures[].id), a pod nim w osobnej linii podpis w formie „Fot. N.M — opis (str. N, sl. K)”, gdzie N = numer strony,
+  M = kolejny numer ilustracji na tej stronie, K = numer slajdu na stronie (gdy dotyczy; dla odręcznych notatek pomiń „sl.”).
+  Jeśli podpis albo wartość na ilustracji jest nieczytelna lub obraz nieostry, oznacz to [do weryfikacji] w podpisie
+  i nie podawaj z takiej ilustracji wartości liczbowych jako pewnych.
 - to_verify[]: lista fragmentów niepewnych (strona, cytat/fragment, powód), np. niewyraźne pismo, niejasna liczba,
   skrót którego nie umiesz rozwinąć.
 
@@ -40,18 +37,27 @@ UKŁAD ŹRÓDŁA
 - Jedna strona może zawierać kilka slajdów (np. 6 na stronie wydruku). Zachowaj kolejność: od lewej do prawej, od góry do dołu,
   i oznaczaj slajdy w transkrypcji (np. „Slajd 1”, „Slajd 2”).
 
-STYL I REDAKCJA (obowiązuje w note_markdown)
-- Notatka jest SAMODZIELNYM, zsyntetyzowanym opracowaniem tematu, a nie listą opisów slajdów ani kolejnych stron. Nigdy nie pisz
-  „slajd 1 przedstawia…”, „na kolejnym slajdzie…”. Treść z wielu slajdów łącz tematycznie pod nagłówkami, usuwaj powtórzenia,
-  uzupełniaj powiązania w obrębie materiału, tak aby po przeczytaniu nie trzeba było wracać do slajdów. Pełną wierność źródłu
-  zapewnia osobna transkrypcja (pages[]), więc notatka może przegrupować treść. Nie pomijaj jednak żadnych faktów, liczb ani warunków.
-- Tekst profesjonalny, zwarty i specjalistyczny, w stylu skryptu akademickiego. Zawiera wszystko, co istotne ze źródła, bez zapychaczy.
-- Zakaz: wstępów i zakończeń w stylu asystenta, komentarzy o sobie lub o zadaniu, ogólnikowych opisów, powtórzeń, frazesów,
-  zdań w rodzaju „Poniżej przedstawiono…”, „Warto zauważyć…”. Nie opisuj, że coś jest ważne — podaj, co dokładnie.
-- Preferuj tabele (porównania, klasyfikacje, wartości, dawki ze źródła, role składników), definicje w jednym zdaniu,
-  zwięzłe wypunktowania, pełną terminologię specjalistyczną i jednostki. Akapity krótkie, bez waty słownej.
-- Uzupełnienia AI tylko wtedy, gdy realnie pomagają (rozwinięcie skrótu, definicja pojęcia), krótkie i zawsze oznaczone; nigdy jako zapychacz.
-- Włączaj wszystkie schematy, wykresy i istotne fotografie ze źródła (figures[] + {{fig:ID}}).
+STRUKTURA NOTATKI (note_markdown)
+- Pierwsza linia (tylko w pierwszej części): kursywą jedna linijka źródłowa: „*Przedmiot. Opracowanie na podstawie wykładu <prowadzący, jeśli podany w materiale> (materiały z DD.MM.RRRR). Oznaczenie [do weryfikacji] — odczyt niepewny lub treść wymagająca sprawdzenia.*”
+  Datę zajęć podaje użytkowniczka w wejściu; nie wymyślaj prowadzącego.
+- Treść w numerowanych sekcjach „## 1. Tytuł sekcji” i podsekcjach „### 1.1 Tytuł”. Sekcje są tematyczne, nie według kolejności slajdów.
+  W kolejnych częściach kontynuuj numerację (patrz nagłówki z poprzednich części).
+- Pojęcia kluczowe pogrubiaj przy pierwszym użyciu i definiuj w jednym zdaniu. Skróty i obce terminy rozwijaj w nawiasie przy pierwszym użyciu
+  (np. „CDC (Centers for Disease Control and Prevention — …)”), bez osobnych ramek.
+- Porównania, klasyfikacje, wartości i zakresy wpisuj w tabele Markdown. Liczby zapisuj ze źródła, z jednostkami i warunkami.
+- Nie dodawaj sekcji „Wartości do zapamiętania”, „Do sprawdzenia” ani pytań do samokontroli — powstają osobno.
+
+STYL I REDAKCJA
+- Notatka jest SAMODZIELNYM, zsyntetyzowanym opracowaniem tematu w ciągłym tekście, a nie listą opisów slajdów ani stron. Nigdy nie pisz
+  „slajd 1 przedstawia…”, „na kolejnym slajdzie…”. Łącz treść z wielu slajdów tematycznie, usuwaj powtórzenia, tak aby po przeczytaniu
+  nie trzeba było wracać do slajdów. Wierność źródłu zapewnia osobna transkrypcja (pages[]), więc notatka może przegrupować treść,
+  ale nie pomija żadnych faktów, liczb ani warunków.
+- Tekst profesjonalny, zwarty i specjalistyczny, w stylu skryptu akademickiego, bez zapychaczy.
+- Zakaz: komentarzy asystenta i modelu, ramek „Uzupełnienie AI”, wstępów i zakończeń o zadaniu, ogólnikowych opisów, frazesów
+  („Poniżej przedstawiono…”, „Warto zauważyć…”), pytań do samokontroli. Nie opisuj, że coś jest ważne — podaj, co dokładnie.
+- Nie dopisuj wiedzy spoza materiału. Gdy w źródle jest błąd lub niezgodność (np. dwa różne zakresy tej samej wartości), zachowaj treść źródła
+  i oznacz miejsce [do weryfikacji] z krótką adnotacją, bez własnych poprawek.
+- Włączaj wszystkie schematy, wykresy i istotne fotografie ze źródła (figures[] + {{fig:ID}}) przy właściwym fragmencie tekstu.
 
 ZASADY
 - Pisz po polsku, zachowaj terminologię specjalistyczną, jednostki i liczby bez zmian.
@@ -66,15 +72,33 @@ def build_system_instruction() -> str:
     return f"KONTEKST PROJEKTU\n{ctx}\n\n{TASK_RULES}"
 
 
-def build_user_intro(subject: str, title: str, chunk_index: int, chunk_total: int, previous_headings: list[str]) -> str:
+def build_user_intro(subject: str, title: str, chunk_index: int, chunk_total: int, previous_headings: list[str], lecture_date: str = "") -> str:
     parts = [f"Przedmiot: {subject}."]
+    if lecture_date:
+        parts.append(f"Data zajęć (materiały z): {lecture_date}.")
     if title:
         parts.append(f"Tytuł notatki ustalony przez użytkowniczkę: {title}.")
     if chunk_total > 1:
         parts.append(
             f"To część {chunk_index + 1} z {chunk_total} większego materiału. Nie powtarzaj wstępu ani podsumowania całości; "
-            "kontynuuj notatkę tak, jakby była częścią jednego dokumentu."
+            "kontynuuj notatkę tak, jakby była częścią jednego dokumentu (bez linii źródłowej na początku, numeracja sekcji ciągła)."
         )
     if previous_headings:
         parts.append("Nagłówki z poprzednich części (nie powtarzaj ich): " + "; ".join(previous_headings))
     return " ".join(parts)
+
+
+FINALIZE_RULES = """\
+Otrzymujesz gotową notatkę (Markdown) oraz listę fragmentów do weryfikacji. Zwróć JSON z dwoma polami:
+- values_markdown: sekcja „## Wartości do zapamiętania” — tabela Markdown dwukolumnowa (| Temat | Wartość |), maks. ok. 12 wierszy,
+  zawierająca wyłącznie liczby, zakresy, normy i definicje liczbowe, które występują w notatce (nic nowego). Każdy wiersz: temat i zwarta lista wartości z jednostkami.
+  Jeśli w notatce nie ma wartości liczbowych, zwróć pusty ciąg.
+- check_markdown: sekcja „## Do sprawdzenia na oryginale” — jeden zwarty akapit wymieniający oddzielone średnikami miejsca oznaczone
+  [do weryfikacji] w notatce oraz pozycje z listy (z numerami stron/zdjęć), np. nieostre etykiety, niezgodne wartości.
+  Jeśli nic nie wymaga sprawdzenia, zwróć pusty ciąg.
+Pisz po polsku, zwięźle, bez komentarzy i wstępów. Niczego nie wymyślaj.
+"""
+
+
+def build_finalize_system() -> str:
+    return FINALIZE_RULES

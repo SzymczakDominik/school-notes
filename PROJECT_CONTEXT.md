@@ -34,3 +34,8 @@ wystarczy ponownie wdrożyć backend (`backend/deploy.sh`).
 - Bez zbędnego, generycznego tekstu, opisów w stylu AI i komentarzy modelu będących tylko zapychaczem.
 - Eksport PDF używa kroju szeryfowego zgodnego z Times New Roman (Liberation Serif), aby tekst był przyjemniejszy dla oka.
 - Notatka do nauki ma być samodzielnym, zsyntetyzowanym opracowaniem tematu, a nie listą opisów slajdów: treść ze slajdów łączona tematycznie, tak aby nie trzeba było wracać do slajdów. Wierność źródłu zapewnia osobna transkrypcja.
+
+## Struktura notatki (wzorzec zatwierdzony przez użytkowniczkę)
+- Linia źródłowa kursywą (przedmiot, prowadzący, data materiałów), potem numerowane sekcje `## 1.` i podsekcje `### 1.1`, tabele, ilustracje z podpisem „Fot. N.M — opis (str. N, sl. K)”.
+- Na końcu: `## Wartości do zapamiętania` (tabela Temat | Wartość) i `## Do sprawdzenia na oryginale` (jeden akapit). Bez pytań do samokontroli.
+- Zamiast ramek „Uzupełnienie AI” skróty i pojęcia rozwijane są w nawiasie w tekście; błędy lub niezgodności źródła tylko jako [do weryfikacji].

@@ -33,5 +33,5 @@ trap 'rm -f backend/PROJECT_CONTEXT.md' EXIT
 gcloud run deploy "$SERVICE" --source backend --region "$REGION" \
   --service-account "$SA" --allow-unauthenticated \
   --max-instances 2 --memory 1Gi --timeout 300 --concurrency 4 \
-  --set-env-vars "^@^GOOGLE_CLOUD_PROJECT=$PROJECT_ID@VERTEX_LOCATION=$VERTEX_LOCATION@GEMINI_MODEL=$GEMINI_MODEL@GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID@ALLOWED_EMAIL=$ALLOWED_EMAIL@ALLOWED_ORIGINS=$ALLOWED_ORIGINS"
+  --set-env-vars "^|^GOOGLE_CLOUD_PROJECT=$PROJECT_ID|VERTEX_LOCATION=$VERTEX_LOCATION|GEMINI_MODEL=$GEMINI_MODEL|GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID|ALLOWED_EMAIL=$ALLOWED_EMAIL|ALLOWED_ORIGINS=$ALLOWED_ORIGINS"
 gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)'

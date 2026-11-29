@@ -15,6 +15,7 @@ class ProcessIn(BaseModel):
     previous_headings: list[str] = Field(default_factory=list, max_length=60)
     chunk_index: int = 0
     chunk_total: int = 1
+    lecture_date: str = Field(default="", max_length=20)
 
 
 class PageTranscription(BaseModel):
@@ -44,3 +45,13 @@ class ProcessOut(BaseModel):
     note_markdown: str = Field(description="Opracowana notatka do nauki w Markdown")
     figures: list[Figure]
     to_verify: list[Verify]
+
+
+class FinalizeIn(BaseModel):
+    note_markdown: str = Field(max_length=400000)
+    to_verify: list[Verify] = Field(default_factory=list, max_length=200)
+
+
+class FinalizeOut(BaseModel):
+    values_markdown: str
+    check_markdown: str

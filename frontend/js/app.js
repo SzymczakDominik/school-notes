@@ -385,6 +385,7 @@ async function viewNote(id) {
           getToken: () => api.getToken(() => loginMount()),
           onUpdate: paintProgress, save,
         });
+        try { merged.body = await api.finalizeNote(merged, () => api.getToken(() => loginMount())); } catch (e) { console.warn("finalize", e); toast("Notatka gotowa, ale bez podsumowania wartości (" + e.message.slice(0, 60) + ")", 5000); }
         note.body = merged.body; note.pages = merged.pages; note.figures = merged.figures; note.toVerify = merged.toVerify;
         if (!note.titleSet && merged.title) note.title = merged.title;
         note.status = "ready"; note.edited = false; note.gen = { ...note.gen };

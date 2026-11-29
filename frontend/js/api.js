@@ -95,6 +95,7 @@ async function post(path, body, token) {
   return res.json();
 }
 
+const lectureLabel = (n) => (n.lectureDate ? n.lectureDate.split('-').reverse().join('.') : '');
 const CHUNK = 4; // stron w jednym żądaniu
 
 export function planChunks(materials) {
@@ -127,10 +128,10 @@ export async function generate(note, materials, subject, { getToken: gt, onUpdat
       try {
         ch.result = await post("/api/process", {
           subject, title: note.titleSet ? note.title : "", pages,
-          previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length,
+          previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length, lecture_date: lectureLabel(note),
         }, tk);
       } catch (e) {
-        if (e.status === 401) { tk = await gt(); ch.result = await post("/api/process", { subject, title: note.titleSet ? note.title : "", pages, previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length }, tk); }
+        if (e.status === 401) { tk = await gt(); ch.result = await post("/api/process", { subject, title: note.titleSet ? note.title : "", pages, previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length, lecture_date: lectureLabel(note) }, tk); }
         else throw e;
       }
       ch.status = "done";
@@ -167,4 +168,13 @@ export function mergeResults(note) {
   });
   pages.sort((a, b) => a.page - b.page);
   return { title, body: body.join("\n\n"), pages, figures, toVerify };
+}
+
+
+// Dopisuje na końcu notatki tabelę „Wartości do zapamiętania” i „Do sprawdzenia na oryginale”.
+export async function finalizeNote(merged, getTokenFn) {
+  const token = await getTokenFn();
+  const out = await post("/api/finalize", { note_markdown: merged.body, to_verify: merged.toVerify || [] }, token);
+  const extra = [out.values_markdown, out.check_markdown].map((x) => (x || "").trim()).filter(Boolean);
+  return extra.length ? merged.body + "\n\n" + extra.join("\n\n") : merged.body;
 }

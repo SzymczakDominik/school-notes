@@ -11,8 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from auth import require_owner
-from prompts import build_system_instruction, build_user_intro
-from schemas import ProcessIn, ProcessOut
+from prompts import build_finalize_system, build_system_instruction, build_user_intro
+from schemas import FinalizeIn, FinalizeOut, ProcessIn, ProcessOut
 
 log = logging.getLogger("trycho")
 logging.basicConfig(level=logging.INFO)
@@ -101,7 +101,7 @@ def _vertex():
 def _call_gemini(body: ProcessIn) -> ProcessOut:
     from google.genai import types
 
-    contents: list = [build_user_intro(body.subject, body.title, body.chunk_index, body.chunk_total, body.previous_headings)]
+    contents: list = [build_user_intro(body.subject, body.title, body.chunk_index, body.chunk_total, body.previous_headings, body.lecture_date)]
     for p in body.pages:
         contents.append(f"Strona {p.n}:")
         contents.append(types.Part.from_bytes(data=base64.b64decode(p.data), mime_type=p.mime))
@@ -155,3 +155,35 @@ def process(body: ProcessIn, request: Request, user: str = Depends(require_owner
     if os.getenv("MOCK_AI") == "1" and not os.getenv("K_SERVICE"):
         return _mock(body)
     return _call_gemini(body)
+
+
+@app.post("/api/finalize", response_model=FinalizeOut)
+def finalize(body: FinalizeIn, user: str = Depends(require_owner)):
+    """Tekstowe podsumowanie całej notatki: tabela wartości do zapamiętania i lista rzeczy do sprawdzenia."""
+    _rate_limit(user)
+    if os.getenv("MOCK_AI") == "1" and not os.getenv("K_SERVICE"):
+        return FinalizeOut(
+            values_markdown="## Wartości do zapamiętania\n\n| Temat | Wartość |\n|---|---|\n| Witamina D3 | 2000 IU/dobę [do weryfikacji] |",
+            check_markdown="## Do sprawdzenia na oryginale\n\nstr. 1: dawka witaminy D3 [MOCK].",
+        )
+    from google.genai import types
+
+    verify = "\n".join(f"- str. {v.page}: {v.fragment} ({v.reason})" for v in body.to_verify) or "(brak)"
+    contents = f"NOTATKA:\n{body.note_markdown}\n\nFRAGMENTY DO WERYFIKACJI:\n{verify}"
+    cfg = types.GenerateContentConfig(
+        system_instruction=build_finalize_system(),
+        response_mime_type="application/json",
+        response_schema=FinalizeOut,
+        temperature=0.1,
+        max_output_tokens=8192,
+    )
+    models = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-3.5-flash,gemini-3.8-flash").split(",") if m.strip()]
+    last = None
+    for model in models:
+        try:
+            resp = _vertex().models.generate_content(model=model, contents=contents, config=cfg)
+            return FinalizeOut.model_validate(json.loads(resp.text))
+        except Exception as e:
+            last = e
+            log.warning("finalize: %s nieudane: %s: %s", model, type(e).__name__, str(e)[:500])
+    raise HTTPException(502, f"Vertex AI: {type(last).__name__} — {str(last)[:300]}")
