@@ -117,7 +117,7 @@ def _call_gemini(body: ProcessIn) -> ProcessOut:
     model_idx = 0
     model = models[0]
     last = None
-    for attempt in range(3 + len(models)):
+    for attempt in range(4 + len(models)):
         try:
             model = models[model_idx]
             resp = _vertex().models.generate_content(model=model, contents=contents, config=cfg)
@@ -125,14 +125,15 @@ def _call_gemini(body: ProcessIn) -> ProcessOut:
             return ProcessOut.model_validate(data)
         except Exception as e:  # 429/503/niepoprawny JSON -> ponów z opóźnieniem
             last = e
-            if getattr(e, "code", None) == 404 and model_idx + 1 < len(models):
+            if getattr(e, "code", None) in (403, 404) and model_idx + 1 < len(models):
                 model_idx += 1
-                log.warning("Model %s niedostępny (404), próbuję %s", model, models[model_idx])
+                log.warning("Model %s odrzucony (%s), próbuję %s", model, getattr(e, "code", None), models[model_idx])
                 continue
             log.warning("Vertex AI próba %d nieudana: %s: %s", attempt + 1, type(e).__name__, str(e)[:800])
             code = getattr(e, "code", None)
-            if code in (400, 401, 403, 404):  # błędy konfiguracji/modelu — ponawianie nic nie da
+            if code in (400, 401, 404):  # błędy konfiguracji/modelu — ponawianie nic nie da
                 break
+            # 403 (np. sporadyczna odmowa rozliczeń): ponów kilka razy z opóźnieniem
             time.sleep(2 * (attempt + 1))
     model = models[model_idx]
     msg = str(last)[:300].replace("\n", " ")
