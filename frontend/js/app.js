@@ -52,6 +52,8 @@ function openSheet(build) {
   const close = () => { backdrop.remove(); };
   const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true" });
   const backdrop = h("div", { class: "backdrop", onclick: (e) => e.target === backdrop && close() }, sheet);
+  const nativeAppend = sheet.append.bind(sheet);
+  sheet.append = (...kids) => nativeAppend(...kids.flat().filter((k) => k != null && k !== false)); // bez „null" w treści okna
   build(sheet, close);
   layer.appendChild(backdrop);
   return close;
