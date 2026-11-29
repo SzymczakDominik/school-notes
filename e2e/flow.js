@@ -58,6 +58,20 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   await page.click(".thumb:nth-child(1) .mv-r");
   await page.waitForFunction((first) => document.querySelector(".thumb:nth-child(2)").dataset.id === first, idsBefore[0]);
   ok("zmiana kolejności stron", true);
+  // przeglądarka stron
+  await page.click("#thumbs .thumb:nth-child(2) .img");
+  await page.waitForSelector(".viewer .v-img");
+  await page.waitForFunction(() => document.querySelector(".viewer .v-img").naturalWidth > 0);
+  const vt = await page.textContent(".viewer .v-title");
+  ok("przeglądarka stron otwiera stronę (" + vt + ")", /Strona 2 z \d+/.test(vt));
+  await page.click(".viewer .v-nav.next");
+  ok("przejście do następnej strony", /Strona 3 z/.test(await page.textContent(".viewer .v-title")));
+  await page.click("#v-rot"); await page.waitForTimeout(500);
+  await page.click("#v-text");
+  ok("panel transkrypcji w przeglądarce", await page.isVisible(".viewer .v-trans"));
+  await page.screenshot({ path: `${OUT}/03b-przegladarka.png` });
+  await page.click("#v-close");
+  ok("zamknięcie przeglądarki", (await page.locator(".viewer").count()) === 0);
   // usuń zbędne ujęcie (4.)
   await page.click(".thumb:nth-child(4) .del");
   await page.click(".sheet .btn.danger");

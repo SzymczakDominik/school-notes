@@ -5,6 +5,8 @@ import * as api from "./api.js";
 import { buildPdf } from "./pdfexport.js";
 import { exportBundle, importBundle } from "./transfer.js";
 import { mountEditor } from "./editor.js";
+import { openViewer } from "./viewer.js";
+import { extractPdfMarkdown } from "./pdftext.js";
 
 const app = document.getElementById("app");
 const layer = document.getElementById("layer");
@@ -127,6 +129,39 @@ function importPicker(onDone) {
   input.click();
 }
 
+function pdfEditPicker(subjectId) {
+  const input = h("input", { type: "file", accept: "application/pdf,.pdf", style: "display:none", id: "in-pdf-edit" });
+  input.addEventListener("change", async () => {
+    const file = input.files[0]; input.remove();
+    if (!file) return;
+    const status = h("p", {}, "Wczytuję…");
+    const stop = openSheet((s) => s.append(h("h3", {}, "Wczytuję PDF do edycji"), status, h("div", { class: "progress" }, h("i", { id: "pdfedit-bar", style: "width:5%" }))));
+    try {
+      const note = await db.createNote(subjectId);
+      const idsByPage = [];
+      const total = await importPdf(file, async (out) => { const m = await db.addMaterial(note.id, out); idsByPage.push(m.id); }, (i, n) => { status.textContent = `Strona ${i} z ${n}…`; const b = document.getElementById("pdfedit-bar"); if (b) b.style.width = Math.round((i / n) * 50) + "%"; });
+      const ex = await extractPdfMarkdown(file, (i, n) => { status.textContent = `Odczytuję tekst: strona ${i} z ${n}…`; const b = document.getElementById("pdfedit-bar"); if (b) b.style.width = 50 + Math.round((i / n) * 50) + "%"; });
+      const parts = [], figures = [];
+      ex.pages.forEach((p, i) => {
+        if (p.text) parts.push(p.text);
+        if (p.chars < 40 && idsByPage[i]) { // strona bez tekstu (skan/grafika): wstaw ją jako ilustrację
+          const fid = "p" + (i + 1);
+          figures.push({ id: fid, materialId: idsByPage[i], page: i + 1, rect: { x: 0, y: 0, w: 1, h: 1 }, caption: "", ai: false });
+          parts.push(`{{fig:${fid}|90}}\n\nRys. (str. ${i + 1})`);
+        }
+      });
+      note.title = ex.title || file.name.replace(/\.pdf$/i, "") || "Importowany PDF"; note.titleSet = true;
+      note.body = parts.join("\n\n") + "\n"; note.figures = figures; note.status = "ready"; note.edited = true; note.font = "serif";
+      await db.saveNote(note);
+      stop(); editing = true; rawMode = false; noteTab = "note";
+      toast(`Wczytano ${total} ${pl(total, "stronę", "strony", "stron")}. Możesz edytować.`);
+      go("#/n/" + note.id);
+    } catch (e) { console.error(e); stop(); toast("Nie udało się wczytać PDF: " + e.message, 5000); }
+  });
+  document.body.appendChild(input);
+  input.click();
+}
+
 /* ---------- blokada wygaszania ekranu na czas generowania ---------- */
 let wakeLock = null, wantAwake = false;
 async function keepAwake(on) {
@@ -240,7 +275,8 @@ async function viewSubject(id) {
     h("button", { class: "row", onclick: () => { noteTab = null; go("#/n/" + n.id); } },
       h("div", { class: "grow" }, h("div", { class: "t" }, n.title), h("div", { class: "m" }, "Zajęcia: " + fmtLecture(lectureOf(n)))),
       h("span", { class: "pill" + (n.status === "ready" ? " ok" : "") }, n.status === "ready" ? "Gotowa" : "Szkic"), h("span", { class: "chev" }, "›")))));
-  bar(h("button", { class: "btn", id: "new-note", onclick: async () => { const n = await db.createNote(id); noteTab = "materials"; go("#/n/" + n.id); } }, "＋ Nowa notatka"));
+  bar(h("button", { class: "btn sec", id: "pdf-edit", onclick: () => pdfEditPicker(id) }, "📄 PDF do edycji"),
+    h("button", { class: "btn", id: "new-note", onclick: async () => { const n = await db.createNote(id); noteTab = "materials"; go("#/n/" + n.id); } }, "＋ Nowa notatka"));
 }
 
 /* ---------- notatka ---------- */
@@ -273,7 +309,7 @@ async function viewNote(id) {
   app.append(h("div", { style: "display:flex;align-items:center;gap:10px;margin:-4px 0 14px" }, h("span", { class: "m", style: "font-size:15px;color:var(--muted)" }, "📅 Data zajęć"), dateInput));
 
   const seg = h("div", { class: "seg", role: "tablist" },
-    ...[["materials", "Materiały"], ["note", "Notatka do nauki"], ["transcription", "Transkrypcja"]].map(([k, label]) =>
+    ...[["materials", "Materiały"], ["note", "Notatka"], ["transcription", "Transkrypcja"]].map(([k, label]) =>
       h("button", { role: "tab", "aria-selected": String(tab === k), "data-tab": k, onclick: () => { noteTab = k; editing = false; render(); } }, label)));
   app.append(seg);
 
@@ -329,7 +365,7 @@ async function viewNote(id) {
       app.append(h("div", { class: "thumbs", id: "thumbs" }, ...materials.map((m, i) =>
         h("div", { class: "thumb", "data-id": m.id },
           h("span", { class: "nr" }, String(i + 1)),
-          h("img", { class: "img", src: urlFor(m.thumb, "t" + m.id + (m.rv || 0)), alt: `Strona ${i + 1}` }),
+          h("img", { class: "img zoomable", src: urlFor(m.thumb, "t" + m.id + (m.rv || 0)), alt: `Strona ${i + 1}`, onclick: () => viewPage(i) }),
           h("div", { class: "acts" },
             h("button", { "aria-label": "Przesuń wcześniej", class: "mv-l", disabled: i === 0, onclick: () => move(i, -1) }, "◀"),
             h("button", { "aria-label": "Obróć", class: "rot", onclick: () => rotate(m) }, "↻"),
@@ -337,21 +373,32 @@ async function viewNote(id) {
             h("button", { "aria-label": "Usuń", class: "del", onclick: () => remove(m) }, "🗑"))))));
     }
     async function move(i, d) { const l = [...materials]; [l[i], l[i + d]] = [l[i + d], l[i]]; await db.reorderMaterials(l); await onMaterialsChanged(); }
-    async function rotate(m) {
+    function viewPage(i) {
+      openViewer({
+        index: i, getMaterials: () => materials, urlFor,
+        transcriptionFor: (m) => (note.pages || []).find((p) => p.materialId === m.id)?.transcription || null,
+        rotate: (m) => rotate(m, true),
+        remove: async (m) => { const ok = await remove(m); return ok; },
+        onClose: () => {},
+      });
+    }
+    async function rotate(m, keepView) {
       const r = await rotateMaterial(m);
       Object.assign(m, r, { rv: (m.rv || 0) + 1 });
       await db.saveMaterial(m);
       let ch = false;
       (note.figures || []).forEach((f) => { if (f.materialId === m.id && f.rect) { f.rect = rotateRect90(f.rect); ch = true; } });
       if (ch) await save();
+      if (keepView) { await reload(); return; }
       await onMaterialsChanged();
     }
     async function remove(m) {
-      if (!(await confirmSheet({ title: "Usunąć to zdjęcie?", text: "Zdjęcie zostanie usunięte z notatki.", ok: "Usuń", danger: true }))) return;
+      if (!(await confirmSheet({ title: "Usunąć to zdjęcie?", text: "Zdjęcie zostanie usunięte z notatki.", ok: "Usuń", danger: true }))) return false;
       await db.deleteMaterial(m.id);
       note.figures = (note.figures || []).filter((f) => f.materialId !== m.id);
       await save();
       await onMaterialsChanged();
+      return true;
     }
 
     /* generowanie */

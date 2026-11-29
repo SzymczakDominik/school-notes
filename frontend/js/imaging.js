@@ -63,7 +63,7 @@ export async function rotateMaterial(m) {
 }
 
 let pdfjs;
-async function loadPdfjs() {
+export async function loadPdfjs() {
   if (!pdfjs) {
     pdfjs = await import("../vendor/pdf.min.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
