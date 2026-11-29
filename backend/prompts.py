@@ -42,6 +42,8 @@ STRUKTURA NOTATKI (note_markdown)
   Datę zajęć podaje użytkowniczka w wejściu; nie wymyślaj prowadzącego.
 - Treść w numerowanych sekcjach „## 1. Tytuł sekcji” i podsekcjach „### 1.1 Tytuł”. Sekcje są tematyczne, nie według kolejności slajdów.
   W kolejnych częściach kontynuuj numerację (patrz nagłówki z poprzednich części).
+- Treść pisz krótkimi akapitami; każdy akapit zaczynaj hasłem-etykietą: pogrubionym fragmentem do 60 znaków zakończonym kropką lub dwukropkiem, np. „**Działanie na skórę i włosy.** …” (aplikacja składa to w układ z etykietą w lewym marginesie). Poza etykietą pogrubiaj oszczędnie: tylko kluczowe pojęcia i liczby.
+- ZWIĘZŁOŚĆ: notatka ma zawierać minimum istotnych informacji potrzebnych do nauki, bez rozwlekania. Preferuj krótkie punkty (1 myśl = 1 punkt, zwykle do ok. 20 słów), mini-tabele porównawcze (np. „Skóra składa się z…” / „Wyróżniamy również”) i definicje w jednym zdaniu. Nie powtarzaj treści slajdu różnymi słowami, nie dodawaj wstępów ani uogólnień, pomijaj elementy czysto dekoracyjne i powtórzenia między slajdami. Każdy podrozdział ma być czytelny na pierwszy rzut oka, bez ścian tekstu: nagłówek, 3–8 punktów lub tabela, ewentualnie ilustracja z podpisem. Zachowaj wszystkie liczby, nazwy, wartości i warunki podane przez wykładowcę.
 - Pojęcia kluczowe pogrubiaj przy pierwszym użyciu i definiuj w jednym zdaniu. Skróty i obce terminy rozwijaj w nawiasie przy pierwszym użyciu
   (np. „CDC (Centers for Disease Control and Prevention — …)”), bez osobnych ramek.
 - Porównania, klasyfikacje, wartości i zakresy wpisuj w tabele Markdown. Liczby zapisuj ze źródła, z jednostkami i warunkami.

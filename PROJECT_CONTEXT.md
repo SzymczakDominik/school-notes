@@ -18,7 +18,7 @@ wystarczy ponownie wdrożyć backend (`backend/deploy.sh`).
 ## Dwie warstwy każdego materiału
 1. **Transkrypcja źródła** — wierna, w kolejności źródła, z zachowaniem sensu. Nieczytelne fragmenty oznaczaj `[nieczytelne]` lub `[do weryfikacji]`.
 2. **Opracowana notatka do nauki** — uporządkowana pod nagłówkami, z listami lub tabelami tam, gdzie ułatwiają naukę.
-   Dodatkowe objaśnienia spoza źródła muszą być wyraźnie oznaczone jako **Uzupełnienie AI**, aby można je odróżnić od treści z zajęć.
+   Dodatkowe objaśnienia spoza źródła nie mają osobnych ramek — skróty i pojęcia rozwijaj w nawiasie w tekście, a niezgodności ze źródłem oznaczaj tylko jako [do weryfikacji].
 
 ## Ilustracje
 - Zachowuj istotne schematy, fotografie i wykresy ze źródła. Umieszczaj je przy odpowiednim fragmencie notatki z numerem zdjęcia lub strony.
@@ -39,3 +39,9 @@ wystarczy ponownie wdrożyć backend (`backend/deploy.sh`).
 - Linia źródłowa kursywą (przedmiot, prowadzący, data materiałów), potem numerowane sekcje `## 1.` i podsekcje `### 1.1`, tabele, ilustracje z podpisem „Fot. N.M — opis (str. N, sl. K)”.
 - Na końcu: `## Wartości do zapamiętania` (tabela Temat | Wartość) i `## Do sprawdzenia na oryginale` (jeden akapit). Bez pytań do samokontroli.
 - Zamiast ramek „Uzupełnienie AI” skróty i pojęcia rozwijane są w nawiasie w tekście; błędy lub niezgodności źródła tylko jako [do weryfikacji].
+
+## Układ „Zeszyt” (opcjonalny)
+- Akapity zaczynaj pogrubionym hasłem-etykietą (do 60 znaków, na końcu kropka lub dwukropek), np. **Działanie na skórę i włosy.** Dalej treść. Pogrubiaj poza etykietą tylko kluczowe pojęcia i liczby (w układzie Zeszyt są wyświetlane jak zakreślacz).
+
+## Zwięzłość (wymóg użytkownika)
+- Notatka = minimum istotnych informacji potrzebnych do nauki, bez rozwlekania i ścian tekstu: krótkie punkty, mini-tabele, definicje w jednym zdaniu, nagłówek co kilka punktów, ilustracja z podpisem tam, gdzie wnosi treść. Wszystkie liczby, nazwy i warunki wykładowcy zachowaj. Wzorzec przejrzystości: notatki „Trychologia – budowa skóry i włosa” (zielone nagłówki, punkty, tabele „Skóra składa się z trzech warstw”).

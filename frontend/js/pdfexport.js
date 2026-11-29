@@ -27,7 +27,9 @@ const blobToDataUrl = (b) => new Promise((res) => { const r = new FileReader(); 
 export async function buildPdf(opts) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-  const kind = opts.font === "hand" ? "hand" : "serif";
+  const study = opts.font === "study";
+  const kind = opts.font === "hand" || study ? "hand" : "serif";
+  const BORD = [122, 31, 61], HL = [251, 233, 168];
   const SC = FONT_SETS[kind].scale, SERIF = FONT_SETS.serif.family, BODY = FONT_SETS[kind].family;
   // Tytuł, nagłówki i tabele zawsze w Times (Liberation Serif); treść w wybranej czcionce.
   for (const k of new Set(["serif", kind])) {
@@ -40,7 +42,8 @@ export async function buildPdf(opts) {
   let cur = SERIF;
   const PW = 210, PH = 297, M = 18, TOP = 22, BOT = 20, CW = PW - 2 * M;
   let y = TOP;
-  const font = (b, i) => doc.setFont(cur, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal");
+  const hlMode = () => study && cur === BODY;
+  const font = (b, i) => { if (hlMode()) { b = false; i = false; } doc.setFont(cur, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal"); };
   const newPage = () => { doc.addPage(); y = TOP; };
   const need = (h) => { if (y + h > PH - BOT) newPage(); };
   const COLOR = { text: [28, 28, 30], warn: [176, 96, 0], muted: [110, 110, 115], blue: [10, 102, 214] };
@@ -79,9 +82,11 @@ export async function buildPdf(opts) {
     for (const tk of line) {
       font(tk.b || base.b, tk.i || base.i);
       const c = tk.w ? COLOR.warn : base.color || COLOR.text;
+      const tw = doc.getTextWidth(tk.t);
+      if (hlMode() && (tk.b || base.b) && !base.nohl) { const sz = size * 0.3528; doc.setFillColor(...HL); doc.rect(x, baseY - 0.28 * sz, tw, 0.5 * sz, "F"); }
       doc.setTextColor(...c);
       doc.text(tk.t, x, baseY);
-      x += doc.getTextWidth(tk.t);
+      x += tw;
     }
   }
   function paragraph(runs, { size = 11.5 * SC, x = M, width = CW, gap = 2.2, base = {}, lh = 1.45 } = {}) {
@@ -97,8 +102,14 @@ export async function buildPdf(opts) {
   doc.setTextColor(...COLOR.text);
   paragraph([{ t: opts.title || "Notatka", b: true }], { size: 22, gap: 1, lh: 1.25 });
   doc.setTextColor(...COLOR.muted); font(false, false); doc.setFontSize(9);
+  if (study) {
+    doc.setFontSize(11); doc.setFont(SERIF, "italic"); doc.setTextColor(...COLOR.muted);
+    doc.text(opts.lectureShort ? "Wykład z dnia " + opts.lectureShort : "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 1.5); y += 7;
+    doc.setDrawColor(...BORD); doc.setLineWidth(0.5); doc.line(M, y, PW - M, y); doc.setLineWidth(0.2); y += 5;
+  } else {
   doc.text((opts.lecture ? "Zajęcia: " + opts.lecture + "  ·  " : "") + "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 1.5); y += 7;
   doc.setDrawColor(210); doc.line(M, y, PW - M, y); y += 5;
+  }
 
   cur = BODY;
   for (const b of parse(opts.body)) {
@@ -106,9 +117,40 @@ export async function buildPdf(opts) {
       const size = [0, 17, 15, 13, 12][b.level] || 12;
       y += b.level <= 2 ? 3 : 1.5;
       need(size * 0.3528 * 2.5);
-      cur = SERIF; paragraph(b.runs.map((r) => ({ ...r, b: true })), { size, gap: 1.5, lh: 1.3 }); cur = BODY;
+      cur = SERIF;
+      if (study && b.level === 2) {
+        const lines = wrap(b.runs.map((r) => ({ ...r, b: true })), size, CW - 5), st = size * 0.3528 * 1.3;
+        need(lines.length * st + 6);
+        doc.setFillColor(243, 238, 240); doc.rect(M, y - 0.5, CW, lines.length * st + 1.6, "F");
+        doc.setFillColor(...BORD); doc.rect(M, y - 0.5, 1.4, lines.length * st + 1.6, "F");
+        for (const ln of lines) { drawLine(ln, M + 4, y + size * 0.3528, size, { b: true }); y += st; }
+        y += 2.5;
+      } else if (study && b.level === 3) {
+        paragraph(b.runs.map((r) => ({ ...r, b: true })), { size, gap: 0.6, lh: 1.3, base: { color: BORD } });
+        doc.setDrawColor(170); doc.setLineDashPattern([0.3, 0.8], 0); doc.line(M, y - 0.6, PW - M, y - 0.6); doc.setLineDashPattern([], 0); y += 1.5;
+      } else paragraph(b.runs.map((r) => ({ ...r, b: true })), { size, gap: 1.5, lh: 1.3 });
+      cur = BODY;
+    } else if (b.type === "p" && study && b.label) {
+      const LW = 27, GAP = 4, TX = M + LW + GAP, TS = 10.5, LS = 10.5;
+      cur = SERIF; const ll = wrap(b.label.map((r) => ({ ...r, b: true })), LS, LW - 3); cur = BODY;
+      const tl = wrap(b.rest, TS, CW - LW - GAP);
+      const lst = LS * 0.3528 * 1.2, tst = TS * 0.3528 * 1.6;
+      const h = Math.max(ll.length * lst, tl.length * tst) + 4;
+      need(h + 1);
+      const top = y + 1.5;
+      doc.setDrawColor(201, 192, 196); doc.setLineDashPattern([0.3, 0.8], 0); doc.line(M, y, PW - M, y); doc.setLineDashPattern([], 0);
+      doc.setDrawColor(...BORD); doc.setLineWidth(0.5); doc.line(M + LW, top, M + LW, y + h - 1); doc.setLineWidth(0.2);
+      cur = SERIF;
+      ll.forEach((ln, i) => {
+        const wd = ln.reduce((a, t) => (font(true, false), doc.setFontSize(LS), a + doc.getTextWidth(t.t)), 0);
+        drawLine(ln, M + LW - 2 - wd, top + LS * 0.3528 + i * lst, LS, { b: true, color: BORD });
+      });
+      cur = BODY;
+      tl.forEach((ln, i) => drawLine(ln, TX, top + TS * 0.3528 + i * tst, TS));
+      y += h + 1;
     } else if (b.type === "p") {
-      paragraph(b.runs, b.caption ? { size: 9 * SC, base: { i: true, color: COLOR.muted }, gap: 3 } : {});
+      if (b.caption && study) { cur = SERIF; paragraph(b.runs, { size: 9.5, base: { i: true, color: COLOR.muted }, gap: 3 }); cur = BODY; }
+      else paragraph(b.runs, b.caption ? { size: 9 * SC, base: { i: true, color: COLOR.muted }, gap: 3 } : { size: study ? 10.5 : undefined, lh: study ? 1.6 : undefined });
     } else if (b.type === "quote") {
       const QS = 10 * SC;
       const lines = wrap(b.runs, QS, CW - 8);

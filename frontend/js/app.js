@@ -405,10 +405,11 @@ async function viewNote(id) {
   function noteTabView() {
     const editBtn = h("button", { class: "btn sm sec", id: "toggle-edit", onclick: () => { editing = !editing; render(); } }, editing ? "✓ Gotowe" : "✎ Edytuj");
     const tools = h("div", { style: "display:flex;gap:8px;margin-bottom:12px" }, editBtn,
-      h("button", { class: "btn sm sec", id: "font-toggle", onclick: () => actionSheet("Czcionka notatki i PDF", [
-        { label: (note.font !== "hand" ? "✓ " : "") + "Times (szeryfowa, domyślna)", run: async () => { note.font = "serif"; await save(); render(); } },
+      h("button", { class: "btn sm sec", id: "font-toggle", onclick: () => actionSheet("Układ i czcionka notatki oraz PDF", [
+        { label: (note.font !== "hand" && note.font !== "study" ? "✓ " : "") + "Times (szeryfowa, domyślna)", run: async () => { note.font = "serif"; await save(); render(); } },
+        { label: (note.font === "study" ? "✓ " : "") + "Zeszyt: Kalam, etykiety na marginesie, bordowe nagłówki", run: async () => { note.font = "study"; await save(); render(); } },
         { label: (note.font === "hand" ? "✓ " : "") + "Pismo odręczne (Kalam, tytuły i tabele Times)", run: async () => { note.font = "hand"; await save(); render(); } },
-      ]) }, "Aa Czcionka"),
+      ]) }, "Aa Układ"),
       editing ? h("button", { class: "btn sm sec", id: "insert-fig", onclick: () => figureSheet(ta) }, "🖼 Wstaw ilustrację") : null);
     app.append(tools);
     let ta;
@@ -420,7 +421,7 @@ async function viewNote(id) {
       ta.addEventListener("blur", async () => { note.body = ta.value; note.edited = true; await save(); });
       app.append(ta, h("div", { class: "sub", style: "margin-top:8px" }, "Markdown: ## nagłówek, **pogrubienie**, - lista, | tabela |, {{fig:…}} = ilustracja."));
     } else {
-      { const dom = renderDom(note.body, { figure: figureResolver }); if (note.font === "hand") dom.classList.add("hand"); app.append(dom); }
+      { const dom = renderDom(note.body, { figure: figureResolver, layout: note.font }); if (note.font === "hand") dom.classList.add("hand"); if (note.font === "study") dom.classList.add("study"); app.append(dom); }
       if (note.toVerify?.length) {
         app.append(h("div", { class: "card verify", style: "margin-top:14px" }, h("b", {}, "⚠️ Do weryfikacji"),
           h("ul", { style: "padding-left:1.2em;margin:6px 0 0" }, ...note.toVerify.map((v) => h("li", {}, h("b", {}, `str. ${v.page}: `), v.fragment, h("span", { class: "m" }, " — " + v.reason))))));
@@ -492,7 +493,7 @@ async function viewNote(id) {
   async function exportPdf() {
     const stop = openSheet((s) => s.append(h("h3", {}, "Przygotowuję PDF…"), h("p", {}, "To może chwilę potrwać przy wielu ilustracjach."), h("div", { class: "progress" }, h("i", { style: "width:60%" }))));
     try {
-      const blob = await buildPdf({ subject: subject.name, title: note.title, body: note.body, date: fmtDate(Date.now()), lecture: fmtLecture(lectureOf(note)), font: note.font, figureFor: figureResolver });
+      const blob = await buildPdf({ subject: subject.name, title: note.title, body: note.body, date: fmtDate(Date.now()), lecture: fmtLecture(lectureOf(note)), lectureShort: lectureOf(note).split("-").reverse().join("."), font: note.font, figureFor: figureResolver });
       stop();
       const name = `${subject.name} - ${lectureOf(note)} - ${note.title}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".pdf";
       const file = new File([blob], name, { type: "application/pdf" });

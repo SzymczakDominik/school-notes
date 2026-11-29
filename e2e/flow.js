@@ -139,6 +139,14 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   ok("czcionka odręczna w podglądzie", await page.isVisible(".doc.hand"));
   await page.reload(); await page.waitForSelector("#lecture-date");
   ok("data zajęć zapisana (18.11.2026)", (await page.inputValue("#lecture-date")) === "2026-11-18");
+  // układ „Zeszyt”
+  await page.click("#toggle-edit");
+  await page.fill("#body-editor", (await page.inputValue("#body-editor")) + "\n\n## 9. Test układu\n\n**Działanie na skórę i włosy.** Opis działania, **kluczowy termin** i 5 mg.\n\nZwykły akapit bez etykiety.\n");
+  await page.click("#toggle-edit");
+  await page.click("#font-toggle"); await page.click("text=Zeszyt: Kalam");
+  await page.waitForSelector(".doc.study .row .lab");
+  ok("układ Zeszyt: etykieta w lewym marginesie", (await page.textContent(".doc.study .row .lab")).includes("Działanie na skórę i włosy"));
+  await page.screenshot({ path: `${OUT}/07-zeszyt.png` });
   // eksport PDF
   await page.click("#export-pdf");
   await page.waitForSelector("#pdf-share", { timeout: 60000 });
@@ -147,7 +155,7 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   const d = await dl;
   const pdfPath = `${OUT}/eksport.pdf`;
   await d.saveAs(pdfPath);
-  ok("PDF zawiera datę zajęć", require("child_process").execSync(`pdftotext "${pdfPath}" - 2>/dev/null`).toString().includes("Zajęcia: 18 listopada 2026"));
+  ok("PDF zawiera datę zajęć", require("child_process").execSync(`pdftotext "${pdfPath}" - 2>/dev/null`).toString().includes("Wykład z dnia 18.11.2026"));
   ok("wyeksportowano PDF", fs.statSync(pdfPath).size > 5000, d.suggestedFilename() + ` (${(fs.statSync(pdfPath).size / 1024).toFixed(0)} kB)`);
   await page.screenshot({ path: `${OUT}/07-pdf-sheet.png` });
 

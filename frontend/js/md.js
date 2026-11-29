@@ -26,7 +26,18 @@ export function parse(md) {
   const flush = () => {
     if (para.length) {
       const text = para.join(" ").trim();
-      if (text) blocks.push({ type: "p", runs: inline(text), caption: /^Rys\./i.test(text) });
+      if (text) {
+        const runs = inline(text), caption = /^(Rys|Fot)\./i.test(text);
+        const blk = { type: "p", runs, caption };
+        const f = runs[0];
+        if (!caption && f && f.b && !f.i && f.t.length <= 60 && /[.:]\s*$/.test(f.t) && runs.length > 1) {
+          blk.label = [{ ...f }];
+          const rest = runs.slice(1).map((r) => ({ ...r }));
+          rest[0].t = rest[0].t.replace(/^\s+/, "");
+          blk.rest = rest.filter((r) => r.t);
+        }
+        blocks.push(blk);
+      }
       para = [];
     }
   };
@@ -87,6 +98,12 @@ export function renderDom(md, ctx = {}) {
   for (const b of parse(md)) {
     let el;
     if (b.type === "h") { el = document.createElement("h" + Math.min(4, b.level + 1 > 4 ? 4 : b.level)); runsToDom(b.runs, el); }
+    else if (b.type === "p" && b.label && ctx.layout === "study") {
+      el = document.createElement("div"); el.className = "row";
+      const lab = document.createElement("div"); lab.className = "lab"; runsToDom(b.label, lab);
+      const tx = document.createElement("p"); tx.className = "txt"; runsToDom(b.rest, tx);
+      el.append(lab, tx);
+    }
     else if (b.type === "p") { el = document.createElement("p"); if (b.caption) el.className = "cap"; runsToDom(b.runs, el); }
     else if (b.type === "quote") { el = document.createElement("blockquote"); runsToDom(b.runs, el); }
     else if (b.type === "hr") el = document.createElement("hr");
