@@ -127,6 +127,17 @@ function importPicker(onDone) {
   input.click();
 }
 
+/* ---------- blokada wygaszania ekranu na czas generowania ---------- */
+let wakeLock = null, wantAwake = false;
+async function keepAwake(on) {
+  wantAwake = on;
+  try {
+    if (on) { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } }
+    else if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (_) { /* brak wsparcia lub odmowa — generowanie i tak działa */ }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && wantAwake) keepAwake(true); });
+
 /* ---------- stan ---------- */
 let noteTab = null;      // 'materials' | 'note' | 'transcription'
 let editing = false;
@@ -385,6 +396,8 @@ async function viewNote(id) {
         try { localStorage.setItem("trycho.consent", "1"); } catch (_) {}
       }
       setBtn(true);
+      keepAwake(true);
+      toast("Ekran nie zgaśnie na czas generowania. Nie zamykaj aplikacji.", 4500);
       try {
         const merged = await api.generate(note, materials, subject.name, {
           getToken: () => api.getToken(() => loginMount()),
@@ -395,8 +408,10 @@ async function viewNote(id) {
         if (!note.titleSet && merged.title) note.title = merged.title;
         note.status = "ready"; note.edited = false; note.gen = { ...note.gen };
         await save();
+        keepAwake(false);
         noteTab = "note"; toast("Notatka gotowa ✓"); render();
       } catch (e) {
+        keepAwake(false);
         console.error(e);
         await reload();
         prog.append(h("div", { class: "notice err" }, e.message));
