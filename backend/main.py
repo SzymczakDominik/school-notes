@@ -90,6 +90,10 @@ def _vertex():
     if _client is None:
         from google import genai
 
+        # Opcjonalnie: klucz Gemini API (z Secret Managera) zamiast Vertex AI — gdy rozliczenia Vertex są ograniczone.
+        if os.getenv("GEMINI_API_KEY"):
+            _client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+            return _client
         _client = genai.Client(
             vertexai=True,
             project=os.environ["GOOGLE_CLOUD_PROJECT"],
