@@ -63,11 +63,13 @@ export async function deleteSubject(id) {
 
 export async function listNotes(subjectId) {
   const notes = await byIndex("notes", "subjectId", subjectId);
-  return notes.sort((a, b) => b.updated - a.updated);
+  return notes.sort((a, b) => (b.lectureDate || "").localeCompare(a.lectureDate || "") || b.updated - a.updated);
 }
+export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 export async function createNote(subjectId) {
   const now = Date.now();
-  const n = { id: uid(), subjectId, title: "Nowa notatka", body: "", pages: [], figures: [], toVerify: [], status: "draft", gen: null, created: now, updated: now, titleSet: false };
+  const n = { id: uid(), subjectId, title: "Nowa notatka", body: "", pages: [], figures: [], toVerify: [], status: "draft", gen: null, created: now, updated: now, titleSet: false, lectureDate: todayStr(), font: "serif" };
   await put("notes", n);
   return n;
 }

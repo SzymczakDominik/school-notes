@@ -24,6 +24,8 @@ function h(tag, attrs, ...kids) {
 }
 const pl = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
 const fmtDate = (t) => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" });
+const lectureOf = (n) => n.lectureDate || db.todayStr();
+const fmtLecture = (str) => { const [y, m, d] = str.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }); };
 const online = () => navigator.onLine !== false;
 
 let toastTimer;
@@ -220,7 +222,7 @@ async function viewSubject(id) {
   if (!notes.length) app.append(h("div", { class: "empty" }, h("div", { class: "big" }, "📝"), h("p", {}, "Brak notatek. Stuknij „Nowa notatka”, aby dodać zdjęcia lub PDF z zajęć.")));
   else app.append(h("div", { class: "list" }, ...notes.map((n) =>
     h("button", { class: "row", onclick: () => { noteTab = null; go("#/n/" + n.id); } },
-      h("div", { class: "grow" }, h("div", { class: "t" }, n.title), h("div", { class: "m" }, fmtDate(n.updated))),
+      h("div", { class: "grow" }, h("div", { class: "t" }, n.title), h("div", { class: "m" }, "Zajęcia: " + fmtLecture(lectureOf(n)))),
       h("span", { class: "pill" + (n.status === "ready" ? " ok" : "") }, n.status === "ready" ? "Gotowa" : "Szkic"), h("span", { class: "chev" }, "›")))));
   bar(h("button", { class: "btn", id: "new-note", onclick: async () => { const n = await db.createNote(id); noteTab = "materials"; go("#/n/" + n.id); } }, "＋ Nowa notatka"));
 }
@@ -249,6 +251,10 @@ async function viewNote(id) {
     onchange: async (e) => { note.title = e.target.value.trim() || "Bez tytułu"; note.titleSet = true; await save(); } });
   app.append(titleInput);
   app.append(h("div", { class: "sub" }, `${subject?.name || ""} · ${materials.length} ${pl(materials.length, "strona", "strony", "stron")}`));
+
+  const dateInput = h("input", { type: "date", class: "field", id: "lecture-date", value: lectureOf(note), "aria-label": "Data zajęć", style: "width:auto;min-height:40px;padding:4px 10px",
+    onchange: async (e) => { if (e.target.value) { note.lectureDate = e.target.value; await save(); toast("Data zajęć: " + fmtLecture(note.lectureDate)); } } });
+  app.append(h("div", { style: "display:flex;align-items:center;gap:10px;margin:-4px 0 14px" }, h("span", { class: "m", style: "font-size:15px;color:var(--muted)" }, "📅 Data zajęć"), dateInput));
 
   const seg = h("div", { class: "seg", role: "tablist" },
     ...[["materials", "Materiały"], ["note", "Notatka do nauki"], ["transcription", "Transkrypcja"]].map(([k, label]) =>
@@ -398,6 +404,10 @@ async function viewNote(id) {
   function noteTabView() {
     const editBtn = h("button", { class: "btn sm sec", id: "toggle-edit", onclick: () => { editing = !editing; render(); } }, editing ? "✓ Gotowe" : "✎ Edytuj");
     const tools = h("div", { style: "display:flex;gap:8px;margin-bottom:12px" }, editBtn,
+      h("button", { class: "btn sm sec", id: "font-toggle", onclick: () => actionSheet("Czcionka notatki i PDF", [
+        { label: (note.font !== "hand" ? "✓ " : "") + "Times (szeryfowa, domyślna)", run: async () => { note.font = "serif"; await save(); render(); } },
+        { label: (note.font === "hand" ? "✓ " : "") + "Pismo odręczne (Caveat)", run: async () => { note.font = "hand"; await save(); render(); } },
+      ]) }, "Aa Czcionka"),
       editing ? h("button", { class: "btn sm sec", id: "insert-fig", onclick: () => figureSheet(ta) }, "🖼 Wstaw ilustrację") : null);
     app.append(tools);
     let ta;
@@ -409,7 +419,7 @@ async function viewNote(id) {
       ta.addEventListener("blur", async () => { note.body = ta.value; note.edited = true; await save(); });
       app.append(ta, h("div", { class: "sub", style: "margin-top:8px" }, "Markdown: ## nagłówek, **pogrubienie**, - lista, | tabela |, {{fig:…}} = ilustracja."));
     } else {
-      app.append(renderDom(note.body, { figure: figureResolver }));
+      { const dom = renderDom(note.body, { figure: figureResolver }); if (note.font === "hand") dom.classList.add("hand"); app.append(dom); }
       if (note.toVerify?.length) {
         app.append(h("div", { class: "card verify", style: "margin-top:14px" }, h("b", {}, "⚠️ Do weryfikacji"),
           h("ul", { style: "padding-left:1.2em;margin:6px 0 0" }, ...note.toVerify.map((v) => h("li", {}, h("b", {}, `str. ${v.page}: `), v.fragment, h("span", { class: "m" }, " — " + v.reason))))));
@@ -481,9 +491,9 @@ async function viewNote(id) {
   async function exportPdf() {
     const stop = openSheet((s) => s.append(h("h3", {}, "Przygotowuję PDF…"), h("p", {}, "To może chwilę potrwać przy wielu ilustracjach."), h("div", { class: "progress" }, h("i", { style: "width:60%" }))));
     try {
-      const blob = await buildPdf({ subject: subject.name, title: note.title, body: note.body, date: fmtDate(Date.now()), figureFor: figureResolver });
+      const blob = await buildPdf({ subject: subject.name, title: note.title, body: note.body, date: fmtDate(Date.now()), lecture: fmtLecture(lectureOf(note)), font: note.font, figureFor: figureResolver });
       stop();
-      const name = `${subject.name} - ${note.title}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".pdf";
+      const name = `${subject.name} - ${lectureOf(note)} - ${note.title}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".pdf";
       const file = new File([blob], name, { type: "application/pdf" });
       const link = URL.createObjectURL(blob);
       routeUrls.push(link);

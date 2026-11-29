@@ -2,23 +2,23 @@
 import { parse } from "./md.js";
 import { cropBlob } from "./imaging.js";
 
-const FONTS = [
-  ["LiberationSerif-Regular.ttf", "normal"],
-  ["LiberationSerif-Bold.ttf", "bold"],
-  ["LiberationSerif-Italic.ttf", "italic"],
-  ["LiberationSerif-BoldItalic.ttf", "bolditalic"],
-];
-let fontCache;
+const FONT_SETS = {
+  serif: { family: "LibSerif", scale: 1, files: [
+    ["LiberationSerif-Regular.ttf", "normal"], ["LiberationSerif-Bold.ttf", "bold"], ["LiberationSerif-Italic.ttf", "italic"], ["LiberationSerif-BoldItalic.ttf", "bolditalic"]] },
+  hand: { family: "LibHand", scale: 1.3, files: [
+    ["Caveat-Regular.ttf", "normal"], ["Caveat-Bold.ttf", "bold"], ["Caveat-Regular.ttf", "italic"], ["Caveat-Bold.ttf", "bolditalic"]] },
+};
+const fontCache = {};
 
-async function loadFonts() {
-  if (fontCache) return fontCache;
-  fontCache = await Promise.all(FONTS.map(async ([file, style]) => {
+async function loadFonts(kind) {
+  if (fontCache[kind]) return fontCache[kind];
+  fontCache[kind] = await Promise.all(FONT_SETS[kind].files.map(async ([file, style]) => {
     const buf = new Uint8Array(await (await fetch(new URL("../fonts/" + file, import.meta.url))).arrayBuffer());
     let s = "";
     for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
     return [file, style, btoa(s)];
   }));
-  return fontCache;
+  return fontCache[kind];
 }
 
 const blobToDataUrl = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
@@ -27,13 +27,16 @@ const blobToDataUrl = (b) => new Promise((res) => { const r = new FileReader(); 
 export async function buildPdf(opts) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
-  for (const [file, style, b64] of await loadFonts()) {
-    doc.addFileToVFS(file, b64);
-    doc.addFont(file, "LibSerif", style);
+  const kind = opts.font === "hand" ? "hand" : "serif";
+  const FAM = FONT_SETS[kind].family, SC = FONT_SETS[kind].scale;
+  for (const [file, style, b64] of await loadFonts(kind)) {
+    const vfs = style + "-" + file;
+    doc.addFileToVFS(vfs, b64);
+    doc.addFont(vfs, FAM, style);
   }
   const PW = 210, PH = 297, M = 18, TOP = 22, BOT = 20, CW = PW - 2 * M;
   let y = TOP;
-  const font = (b, i) => doc.setFont("LibSerif", b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal");
+  const font = (b, i) => doc.setFont(FAM, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal");
   const newPage = () => { doc.addPage(); y = TOP; };
   const need = (h) => { if (y + h > PH - BOT) newPage(); };
   const COLOR = { text: [28, 28, 30], warn: [176, 96, 0], muted: [110, 110, 115], blue: [10, 102, 214] };
@@ -77,7 +80,7 @@ export async function buildPdf(opts) {
       x += doc.getTextWidth(tk.t);
     }
   }
-  function paragraph(runs, { size = 11.5, x = M, width = CW, gap = 2.2, base = {}, lh = 1.45 } = {}) {
+  function paragraph(runs, { size = 11.5 * SC, x = M, width = CW, gap = 2.2, base = {}, lh = 1.45 } = {}) {
     const lines = wrap(runs, size, width);
     const step = (size * 0.3528) * lh;
     for (const ln of lines) { need(step); drawLine(ln, x, y + size * 0.3528, size, base); y += step; }
@@ -88,27 +91,28 @@ export async function buildPdf(opts) {
   doc.setTextColor(...COLOR.muted); font(true, false); doc.setFontSize(9);
   doc.text(String(opts.subject || "").toUpperCase(), M, y); y += 6;
   doc.setTextColor(...COLOR.text);
-  paragraph([{ t: opts.title || "Notatka", b: true }], { size: 22, gap: 1, lh: 1.25 });
+  paragraph([{ t: opts.title || "Notatka", b: true }], { size: 22 * SC, gap: 1, lh: 1.25 });
   doc.setTextColor(...COLOR.muted); font(false, false); doc.setFontSize(9);
-  doc.text(opts.date || new Date().toLocaleDateString("pl-PL"), M, y + 1.5); y += 7;
+  doc.text((opts.lecture ? "Zajęcia: " + opts.lecture + "  ·  " : "") + "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 1.5); y += 7;
   doc.setDrawColor(210); doc.line(M, y, PW - M, y); y += 5;
 
   for (const b of parse(opts.body)) {
     if (b.type === "h") {
-      const size = [0, 17, 15, 13, 12][b.level] || 12;
+      const size = ([0, 17, 15, 13, 12][b.level] || 12) * SC;
       y += b.level <= 2 ? 3 : 1.5;
       need(size * 0.3528 * 2.5);
       paragraph(b.runs.map((r) => ({ ...r, b: true })), { size, gap: 1.5, lh: 1.3 });
     } else if (b.type === "p") {
-      paragraph(b.runs, b.caption ? { size: 9, base: { i: true, color: COLOR.muted }, gap: 3 } : {});
+      paragraph(b.runs, b.caption ? { size: 9 * SC, base: { i: true, color: COLOR.muted }, gap: 3 } : {});
     } else if (b.type === "quote") {
-      const lines = wrap(b.runs, 10, CW - 8);
-      const step = 10 * 0.3528 * 1.4;
+      const QS = 10 * SC;
+      const lines = wrap(b.runs, QS, CW - 8);
+      const step = QS * 0.3528 * 1.4;
       need(Math.min(lines.length, 3) * step + 4);
       let top = y;
       for (const ln of lines) {
         if (y + step > PH - BOT) { doc.setDrawColor(...COLOR.blue); doc.setLineWidth(0.8); doc.line(M + 1, top, M + 1, y); newPage(); top = y; }
-        drawLine(ln, M + 5, y + 10 * 0.3528, 10); y += step;
+        drawLine(ln, M + 5, y + QS * 0.3528, QS); y += step;
       }
       doc.setDrawColor(...COLOR.blue); doc.setLineWidth(0.8); doc.line(M + 1, top, M + 1, y); doc.setLineWidth(0.2);
       y += 3;
@@ -120,12 +124,13 @@ export async function buildPdf(opts) {
         n = it.n || n + 1;
         const ind = 6 + it.level * 5;
         const marker = b.ordered ? n + "." : it.level ? "–" : "•";
-        const lines = wrap(it.runs, 11.5, CW - ind);
-        const step = 11.5 * 0.3528 * 1.4;
+        const LS = 11.5 * SC;
+        const lines = wrap(it.runs, LS, CW - ind);
+        const step = LS * 0.3528 * 1.4;
         need(step);
-        doc.setTextColor(...COLOR.text); font(false, false); doc.setFontSize(11.5);
-        doc.text(marker, M + ind - 5, y + 11.5 * 0.3528);
-        for (const ln of lines) { need(step); drawLine(ln, M + ind, y + 11.5 * 0.3528, 11.5); y += step; }
+        doc.setTextColor(...COLOR.text); font(false, false); doc.setFontSize(LS);
+        doc.text(marker, M + ind - 5, y + LS * 0.3528);
+        for (const ln of lines) { need(step); drawLine(ln, M + ind, y + LS * 0.3528, LS); y += step; }
         y += 0.8;
       }
       y += 1.5;
@@ -133,7 +138,7 @@ export async function buildPdf(opts) {
       drawTable(b);
     } else if (b.type === "fig") {
       const f = await opts.figureFor(b.id);
-      if (!f) { paragraph([{ t: `[brak ilustracji ${b.id} — do sprawdzenia]`, w: true }], { size: 9 }); continue; }
+      if (!f) { paragraph([{ t: `[brak ilustracji ${b.id} — do sprawdzenia]`, w: true }], { size: 9 * SC }); continue; }
       let w = Math.min(CW, f.w * 0.2646 * (f.w > 1200 ? 0.6 : 0.8)), h = (w * f.h) / f.w;
       const maxH = PH - TOP - BOT - 12;
       if (h > maxH) { h = maxH; w = (h * f.w) / f.h; }
@@ -148,7 +153,7 @@ export async function buildPdf(opts) {
 
   function drawTable(t) {
     const cols = t.head.length;
-    const size = 9.5, pad = 1.6, step = size * 0.3528 * 1.35;
+    const size = 9.5 * SC, pad = 1.6, step = size * 0.3528 * 1.35;
     // szerokości kolumn proporcjonalne do długości tekstu (z ograniczeniem)
     const len = Array.from({ length: cols }, (_, c) => Math.max(6, Math.min(40, Math.max(t.head[c].map((r) => r.t).join("").length, ...t.rows.map((r) => (r[c] || []).map((x) => x.t).join("").length)))));
     const sum = len.reduce((a, b) => a + b, 0);

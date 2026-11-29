@@ -131,6 +131,14 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   await page.waitForFunction(() => document.querySelectorAll(".doc figure img").length === 3 && [...document.querySelectorAll(".doc figure img")].every((i) => i.complete && i.naturalWidth > 0));
   ok("3 ilustracje w notatce (2 AI + 1 ręczna)", true);
 
+  // data zajęć i czcionka odręczna
+  await page.fill("#lecture-date", "2026-11-18");
+  await page.waitForTimeout(300);
+  await page.click("#font-toggle"); await page.click("text=Pismo odręczne (Caveat)");
+  await page.waitForSelector(".doc.hand");
+  ok("czcionka odręczna w podglądzie", await page.isVisible(".doc.hand"));
+  await page.reload(); await page.waitForSelector("#lecture-date");
+  ok("data zajęć zapisana (18.11.2026)", (await page.inputValue("#lecture-date")) === "2026-11-18");
   // eksport PDF
   await page.click("#export-pdf");
   await page.waitForSelector("#pdf-share", { timeout: 60000 });
@@ -139,6 +147,7 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   const d = await dl;
   const pdfPath = `${OUT}/eksport.pdf`;
   await d.saveAs(pdfPath);
+  ok("PDF zawiera datę zajęć", require("child_process").execSync(`pdftotext "${pdfPath}" - 2>/dev/null`).toString().includes("Zajęcia: 18 listopada 2026"));
   ok("wyeksportowano PDF", fs.statSync(pdfPath).size > 5000, d.suggestedFilename() + ` (${(fs.statSync(pdfPath).size / 1024).toFixed(0)} kB)`);
   await page.screenshot({ path: `${OUT}/07-pdf-sheet.png` });
 
