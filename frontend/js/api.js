@@ -129,7 +129,7 @@ export async function generate(note, materials, subject, { getToken: gt, onUpdat
         subject, title: note.titleSet ? note.title : "", pages,
         previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length, lecture_date: lectureLabel(note),
       });
-      const MAX_TRIES = 10;
+      const MAX_TRIES = 12;
       for (let attempt = 1; ; attempt++) {
         try {
           try { ch.result = await post("/api/process", payload(), tk); }
@@ -142,7 +142,8 @@ export async function generate(note, materials, subject, { getToken: gt, onUpdat
           // sporadyczne błędy (403/429/5xx/sieć): ponawiaj automatycznie z rosnącym opóźnieniem
           ch.retry = attempt; ch.error = null; ch.lastError = e.message;
           onUpdate(note.gen);
-          await new Promise((r) => setTimeout(r, Math.min(4000 * attempt, 30000)));
+          const quota = /403|PERMISSION_DENIED|billing|429|RESOURCE_EXHAUSTED/i.test(e.message || "");
+          await new Promise((r) => setTimeout(r, quota ? Math.min(20000 * attempt, 90000) : Math.min(4000 * attempt, 30000)));
         }
       }
       ch.status = "done";
@@ -153,6 +154,7 @@ export async function generate(note, materials, subject, { getToken: gt, onUpdat
     }
     await save();
     onUpdate(note.gen);
+    if (ci < note.gen.chunks.length - 1) await new Promise((r) => setTimeout(r, 6000)); // odstęp między fragmentami (limity konta próbnego)
   }
   return mergeResults(note);
 }
