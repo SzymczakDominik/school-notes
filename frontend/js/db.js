@@ -5,14 +5,20 @@ let dbp;
 export function openDB() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
-      db.createObjectStore("subjects", { keyPath: "id" });
-      const n = db.createObjectStore("notes", { keyPath: "id" });
-      n.createIndex("subjectId", "subjectId");
-      const m = db.createObjectStore("materials", { keyPath: "id" });
-      m.createIndex("noteId", "noteId");
+      if (!db.objectStoreNames.contains("subjects")) {
+        db.createObjectStore("subjects", { keyPath: "id" });
+        const n = db.createObjectStore("notes", { keyPath: "id" });
+        n.createIndex("subjectId", "subjectId");
+        const m = db.createObjectStore("materials", { keyPath: "id" });
+        m.createIndex("noteId", "noteId");
+      }
+      if (!db.objectStoreNames.contains("exports")) {
+        const e = db.createObjectStore("exports", { keyPath: "id" }); // id = id notatki (zachowujemy ostatni eksport każdej notatki)
+        e.createIndex("subjectId", "subjectId");
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -58,6 +64,7 @@ export async function renameSubject(id, name) {
 }
 export async function deleteSubject(id) {
   for (const n of await byIndex("notes", "subjectId", id)) await deleteNote(n.id);
+  for (const x of await byIndex("exports", "subjectId", id)) await del("exports", x.id);
   await del("subjects", id);
 }
 
@@ -79,8 +86,19 @@ export async function saveNote(n) {
 }
 export async function deleteNote(id) {
   for (const m of await byIndex("materials", "noteId", id)) await del("materials", m.id);
+  await del("exports", id);
   await del("notes", id);
 }
+
+export async function saveExport(note, name, blob) {
+  const rec = { id: note.id, subjectId: note.subjectId, noteId: note.id, title: note.title, lectureDate: note.lectureDate || "", name, blob, size: blob.size, created: Date.now() };
+  await put("exports", rec);
+  return rec;
+}
+export async function listExports(subjectId) {
+  return (await byIndex("exports", "subjectId", subjectId)).sort((a, b) => b.created - a.created);
+}
+export const deleteExport = (id) => del("exports", id);
 
 export async function listMaterials(noteId) {
   const m = await byIndex("materials", "noteId", noteId);

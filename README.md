@@ -78,3 +78,6 @@ Przycisk **✎ Edytuj** otwiera edytor blokowy: każdy akapit, nagłówek, lista
 - Listy: Enter dodaje punkt, pusty punkt kończy listę, Tab wcina. Tabele: dodawanie i usuwanie wierszy i kolumn. Ilustracje: suwak szerokości.
 - **Schematy SVG** (przepływ, cykl, pojęcie z elementami) tworzy się z listy etykiet, skalują się proporcjonalnie i trafiają do PDF.
 - Przycisk **</> Tekst** daje dostęp do surowego Markdown (zaawansowane).
+
+## Kafel „Wyeksportowane PDF-y”
+Każdy eksport PDF zapisuje się lokalnie (IndexedDB, magazyn `exports`, ostatnia wersja każdej notatki). Na ekranie przedmiotu pod listą zajęć pojawia się kafel z tymi plikami: dotknięcie otwiera okno z udostępnieniem, podglądem, pobraniem i usunięciem z listy. Usunięcie notatki lub przedmiotu usuwa też powiązane PDF-y; kopie nie są częścią pliku przenoszenia iPhone ⇄ iPad.

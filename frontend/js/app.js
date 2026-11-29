@@ -275,8 +275,34 @@ async function viewSubject(id) {
     h("button", { class: "row", onclick: () => { noteTab = null; go("#/n/" + n.id); } },
       h("div", { class: "grow" }, h("div", { class: "t" }, n.title), h("div", { class: "m" }, "Zajęcia: " + fmtLecture(lectureOf(n)))),
       h("span", { class: "pill" + (n.status === "ready" ? " ok" : "") }, n.status === "ready" ? "Gotowa" : "Szkic"), h("span", { class: "chev" }, "›")))));
+  const exps = await db.listExports(id);
+  if (exps.length) app.append(h("div", { class: "tile", id: "exports-tile" },
+    h("div", { class: "tile-h" }, h("span", {}, "📄 Wyeksportowane PDF-y"), h("span", { class: "pill" }, String(exps.length))),
+    h("div", { class: "list" }, ...exps.map((x) => h("button", { class: "row", "data-export": x.id, onclick: () => pdfSheet(x, false, async () => { await db.deleteExport(x.id); toast("Usunięto z listy"); render(); }) },
+      h("div", { class: "grow" }, h("div", { class: "t" }, x.title), h("div", { class: "m" }, `Zajęcia: ${fmtLecture(x.lectureDate || db.todayStr())} · ${(x.size / 1024 / 1024).toFixed(1)} MB · ${fmtDate(x.created)}`)),
+      h("span", { class: "chev" }, "›"))))));
   bar(h("button", { class: "btn sec", id: "pdf-edit", onclick: () => pdfEditPicker(id) }, "📄 PDF do edycji"),
     h("button", { class: "btn", id: "new-note", onclick: async () => { const n = await db.createNote(id); noteTab = "materials"; go("#/n/" + n.id); } }, "＋ Nowa notatka"));
+}
+
+/* ---------- PDF-y: okno akcji ---------- */
+function pdfSheet(rec, fresh, onDelete) {
+  const { blob, name } = rec;
+  const file = new File([blob], name, { type: "application/pdf" });
+  const link = URL.createObjectURL(blob);
+  routeUrls.push(link);
+  openSheet((s, close) => s.append(h("h3", {}, fresh ? "PDF gotowy ✓" : "PDF"), h("p", {}, `${name} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`),
+    h("div", { class: "btns" },
+      h("button", { class: "btn", id: "pdf-share", onclick: async () => {
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: rec.title || name });
+          else { const a = h("a", { href: link, download: name }); document.body.appendChild(a); a.click(); a.remove(); }
+        } catch (e) { if (e.name !== "AbortError") toast("Nie udało się udostępnić: " + e.message); }
+      } }, "Zapisz / udostępnij"),
+      h("a", { class: "btn sec", id: "pdf-open", href: link, target: "_blank", rel: "noopener", style: "text-decoration:none" }, "Otwórz podgląd"),
+      h("a", { class: "btn sec", id: "pdf-download", href: link, download: name, style: "text-decoration:none" }, "Pobierz plik"),
+      onDelete ? h("button", { class: "btn sec", id: "pdf-delete", style: "color:var(--danger,#c0392b)", onclick: async () => { close(); await onDelete(); } }, "Usuń z listy") : null,
+      h("button", { class: "btn sec", onclick: close }, "Zamknij"))));
 }
 
 /* ---------- notatka ---------- */
@@ -574,20 +600,9 @@ async function viewNote(id) {
       const blob = await buildPdf({ subject: subject.name, title: note.title, body: note.body, date: fmtDate(Date.now()), lecture: fmtLecture(lectureOf(note)), lectureShort: lectureOf(note).split("-").reverse().join("."), font: note.font, figureFor: figureResolver });
       stop();
       const name = `${subject.name} - ${lectureOf(note)} - ${note.title}`.replace(/[\\/:*?"<>|]+/g, " ").trim() + ".pdf";
-      const file = new File([blob], name, { type: "application/pdf" });
-      const link = URL.createObjectURL(blob);
-      routeUrls.push(link);
-      openSheet((s, close) => s.append(h("h3", {}, "PDF gotowy ✓"), h("p", {}, `${name} · ${(blob.size / 1024 / 1024).toFixed(1)} MB`),
-        h("div", { class: "btns" },
-          h("button", { class: "btn", id: "pdf-share", onclick: async () => {
-            try {
-              if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: note.title });
-              else { const a = h("a", { href: link, download: name }); document.body.appendChild(a); a.click(); a.remove(); }
-            } catch (e) { if (e.name !== "AbortError") toast("Nie udało się udostępnić: " + e.message); }
-          } }, "Zapisz / udostępnij"),
-          h("a", { class: "btn sec", id: "pdf-open", href: link, target: "_blank", rel: "noopener", style: "text-decoration:none" }, "Otwórz podgląd"),
-          h("a", { class: "btn sec", id: "pdf-download", href: link, download: name, style: "text-decoration:none" }, "Pobierz plik"),
-          h("button", { class: "btn sec", onclick: close }, "Zamknij"))));
+      let rec = { id: note.id, name, blob, size: blob.size, title: note.title };
+      try { rec = await db.saveExport(note, name, blob); } catch (e) { console.warn("Nie zapisano kopii PDF", e); }
+      pdfSheet(rec, true);
       window.__lastPdf = blob;
     } catch (e) { stop(); console.error(e); toast("Eksport PDF nie powiódł się: " + e.message, 5000); }
   }

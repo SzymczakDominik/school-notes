@@ -195,6 +195,17 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   ok("PDF zawiera datę zajęć", require("child_process").execSync(`pdftotext "${pdfPath}" - 2>/dev/null`).toString().includes("Wykład z dnia 18.11.2026"));
   ok("wyeksportowano PDF", fs.statSync(pdfPath).size > 5000, d.suggestedFilename() + ` (${(fs.statSync(pdfPath).size / 1024).toFixed(0)} kB)`);
   await page.screenshot({ path: `${OUT}/07-pdf-sheet.png` });
+  // kafel wyeksportowanych PDF-ów na ekranie przedmiotu
+  await page.click(".sheet .btn.sec:text-is('Zamknij')");
+  await page.click(".nav .btn-text >> nth=0");
+  await page.waitForSelector("#exports-tile [data-export]");
+  ok("kafel z wyeksportowanymi PDF-ami na ekranie przedmiotu", (await page.textContent("#exports-tile")).includes("Wyeksportowane PDF-y"));
+  await page.screenshot({ path: `${OUT}/07b-kafel-pdf.png` });
+  await page.click("#exports-tile [data-export]");
+  await page.waitForSelector("#pdf-delete");
+  await page.click(".sheet .btn.sec:text-is('Zamknij')");
+  await page.click(".list .row >> nth=0");
+  await page.waitForSelector(".titleinput");
 
   // offline
   await page.reload(); await page.waitForSelector(".titleinput");
