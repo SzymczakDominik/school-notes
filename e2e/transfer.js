@@ -19,9 +19,9 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "✓" : "✗", n); if (!c) b
   await d.saveAs("/tmp/samples/export.trycho.json");
   ok("wyeksportowano plik notatki", fs.statSync("/tmp/samples/export.trycho.json").size > 10000);
   const c = await b.newContext({ ...devices["iPad (gen 7)"] }); await c.route("**/config.js", cfg);
-  const q = await c.newPage(); await q.goto(BASE); await q.waitForSelector("#import-file");
+  const q = await c.newPage(); await q.goto(BASE); await q.waitForSelector("#menu-btn");
   await q.setInputFiles("#in-import", []).catch(() => {});
-  const [fc] = await Promise.all([q.waitForEvent("filechooser"), q.click("#import-file")]);
+  const [fc] = await Promise.all([q.waitForEvent("filechooser"), (async()=>{await q.click("#menu-btn");await q.click("#import-file");})()]);
   await fc.setFiles("/tmp/samples/export.trycho.json");
   await q.waitForSelector("#subject-name"); ok("import tworzy przedmiot na drugim urządzeniu", (await q.textContent("#subject-name")) === "Dietetyka");
   await q.click(".row"); await q.waitForSelector(".titleinput");
@@ -31,8 +31,8 @@ let bad = 0; const ok = (n, c) => { console.log(c ? "✓" : "✗", n); if (!c) b
   await q.click('[data-tab="materials"]'); await q.waitForSelector(".thumb");
   ok("zdjęcia (2 strony) zaimportowane", (await q.locator(".thumb").count()) === 2);
   // ponowny import -> kopia
-  await q.goto(BASE); await q.waitForSelector("#import-file");
-  const [fc2] = await Promise.all([q.waitForEvent("filechooser"), q.click("#import-file")]); await fc2.setFiles("/tmp/samples/export.trycho.json");
+  await q.goto(BASE); await q.waitForSelector("#menu-btn");
+  const [fc2] = await Promise.all([q.waitForEvent("filechooser"), (async()=>{await q.click("#menu-btn");await q.click("#import-file");})()]); await fc2.setFiles("/tmp/samples/export.trycho.json");
   await q.waitForSelector("#subject-name"); await q.waitForFunction(() => document.querySelectorAll(".row").length === 2);
   ok("ponowny import dodaje kopię, nie nadpisuje", (await q.locator(".row .t", { hasText: "(kopia)" }).count()) === 1);
   await b.close(); process.exit(bad);

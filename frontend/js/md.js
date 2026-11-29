@@ -1,3 +1,4 @@
+import { diagramSvg } from "./diagram.js";
 // Minimalny parser Markdown -> bloki. Używany do podglądu (DOM) i do eksportu PDF.
 const MARK = /\[(?:do weryfikacji|nieczytelne|dane pominięte)\]/i;
 
@@ -46,7 +47,8 @@ export function parse(md) {
     const l = raw.trim();
     let m;
     if (!l) { flush(); continue; }
-    if ((m = l.match(/^\{\{fig:([\w.\-]+)\}\}$/))) { flush(); blocks.push({ type: "fig", id: m[1] }); continue; }
+    if ((m = l.match(/^\{\{fig:([\w.\-]+)(?:\|(\d+))?\}\}$/))) { flush(); blocks.push({ type: "fig", id: m[1], width: m[2] ? +m[2] : null }); continue; }
+    if ((m = l.match(/^\{\{svg:(flow|cycle|hub)\|(\d+)\|(.*)\}\}$/))) { flush(); blocks.push({ type: "svg", kind: m[1], width: +m[2], labels: m[3].split(";").map((x) => x.trim()).filter(Boolean) }); continue; }
     if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { flush(); blocks.push({ type: "h", level: m[1].length, runs: inline(m[2]) }); continue; }
     if (/^(-{3,}|\*{3,})$/.test(l)) { flush(); blocks.push({ type: "hr" }); continue; }
     if (l.startsWith("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
@@ -116,8 +118,12 @@ export function renderDom(md, ctx = {}) {
       b.head.forEach((c) => { const x = document.createElement("th"); runsToDom(c, x); th.appendChild(x); });
       const tb = el.createTBody();
       b.rows.forEach((r) => { const tr = tb.insertRow(); r.forEach((c) => { const td = tr.insertCell(); runsToDom(c, td); }); });
+    } else if (b.type === "svg") {
+      el = document.createElement("figure"); el.className = "dg"; el.style.width = (b.width || 80) + "%"; el.style.marginInline = "auto";
+      el.innerHTML = diagramSvg(b.kind, b.labels).svg;
     } else if (b.type === "fig") {
       el = document.createElement("figure");
+      if (b.width) { el.style.width = b.width + "%"; el.style.marginInline = "auto"; }
       const img = document.createElement("img");
       img.alt = "Ilustracja ze źródła";
       el.appendChild(img);
@@ -135,3 +141,37 @@ export function renderDom(md, ctx = {}) {
   }
   return root;
 }
+
+/* ---------- serializacja bloków z powrotem do Markdown ---------- */
+export function runsToMd(runs) {
+  const merged = [];
+  for (const r of runs || []) {
+    const last = merged[merged.length - 1];
+    if (last && !!last.b === !!r.b && !!last.i === !!r.i && !!last.w === !!r.w) last.t += r.t; else merged.push({ ...r });
+  }
+  let out = "";
+  for (const r of merged) {
+    const t = r.t.replace(/\s*\n\s*/g, " ");
+    if (r.w || (!r.b && !r.i)) { out += t; continue; }
+    const m = t.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    const core = m[2].replace(/\*/g, "");
+    out += m[1] + (core ? (r.b ? "**" + core + "**" : "*" + core + "*") : "") + m[3];
+  }
+  return out;
+}
+const cellMd = (c) => runsToMd(c).replace(/\|/g, "/");
+export function blockToMd(b) {
+  switch (b.type) {
+    case "h": return "#".repeat(b.level) + " " + runsToMd(b.runs);
+    case "p": return runsToMd(b.runs);
+    case "quote": return "> " + runsToMd(b.runs);
+    case "hr": return "---";
+    case "list": { let n = 0; return b.items.map((it) => { n = it.n || n + 1; return "  ".repeat(it.level || 0) + (b.ordered ? n + ". " : "- ") + runsToMd(it.runs); }).join("\n"); }
+    case "table": return ["| " + b.head.map(cellMd).join(" | ") + " |", "|" + b.head.map(() => "---").join("|") + "|", ...b.rows.map((r) => "| " + b.head.map((_, i) => cellMd(r[i] || [])).join(" | ") + " |")].join("\n");
+    case "fig": return `{{fig:${b.id}${b.width ? "|" + b.width : ""}}}`;
+    case "svg": return `{{svg:${b.kind}|${b.width || 80}|${(b.labels || []).join(";")}}}`;
+  }
+  return "";
+}
+const isEmptyBlock = (b) => (b.type === "p" || b.type === "h" || b.type === "quote") && !runsToMd(b.runs).trim();
+export const blocksToMd = (blocks) => blocks.filter((b) => !isEmptyBlock(b)).map(blockToMd).join("\n\n") + "\n";

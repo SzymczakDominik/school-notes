@@ -4,6 +4,7 @@ import { imageFileToMaterial, rotateMaterial, importPdf, cropBlob, rotateRect90 
 import * as api from "./api.js";
 import { buildPdf } from "./pdfexport.js";
 import { exportBundle, importBundle } from "./transfer.js";
+import { mountEditor } from "./editor.js";
 
 const app = document.getElementById("app");
 const layer = document.getElementById("layer");
@@ -127,11 +128,15 @@ function importPicker(onDone) {
 /* ---------- stan ---------- */
 let noteTab = null;      // 'materials' | 'note' | 'transcription'
 let editing = false;
+let rawMode = false;
+let currentEditor = null;
 const COLORS = ["#0a84ff", "#30b0c7", "#34c759", "#ff9f0a", "#bf5af2", "#ff375f", "#5e5ce6", "#8e8e93"];
 const ICONS = ["🧴", "💧", "🧬", "🥗", "🔬", "🌿", "💊", "📚"];
 
 /* ---------- routing ---------- */
 async function render() {
+  try { currentEditor?.flush(); } catch (_) {}
+  currentEditor = null;
   clearUrls();
   const [, kind, id] = location.hash.split("/");
   app.replaceChildren();
@@ -172,19 +177,15 @@ function installSheet() {
 
 async function viewHome() {
   const subjects = await db.listSubjects();
-  app.append(h("div", { class: "nav" }, h("span"), h("span", {}, h("button", { class: "btn-text", id: "import-file", onclick: () => importPicker((r) => go("#/s/" + r.subjectId)) }, "Importuj z pliku"), h("button", { class: "btn-text", onclick: accountSheet }, "Konto"))),
-    h("h1", { class: "large-title" }, "Przedmioty"));
-  let hide = false; try { hide = localStorage.getItem("trycho.hideInstall"); } catch (_) {}
-  if (!isStandalone() && !hide) {
-    app.append(h("div", { class: "notice" }, "Dodaj aplikację do ekranu początkowego, aby działała w trybie pełnoekranowym. ",
-      h("button", { class: "btn-text", style: "font-size:14px;min-height:0;display:inline", onclick: installSheet }, "Jak to zrobić?")));
-  }
+  app.append(h("div", { class: "nav" }, h("span"), h("span", { class: "eyebrow" }, "Studia podyplomowe"), h("button", { class: "icon-btn", id: "menu-btn", "aria-label": "Menu", onclick: accountSheet }, "⋯")),
+    h("h1", { class: "large-title" }, "Trychologia"),
+    h("p", { class: "lead" }, "Twoje notatki do nauki."));
   if (!subjects.length) {
-    app.append(h("div", { class: "empty" }, h("div", { class: "big" }, "📚"), h("p", {}, "Nie masz jeszcze żadnych przedmiotów. Dodaj pierwszy, np. „Dietetyka i suplementacja”.")));
+    app.append(h("div", { class: "empty" }, h("div", { class: "big" }, "📚"), h("p", {}, "Dodaj pierwszy przedmiot, np. „Dietetyka i suplementacja”.")));
   } else {
     app.append(h("div", { class: "grid" }, ...subjects.map((s, i) =>
       h("button", { class: "tile", onclick: () => go("#/s/" + s.id) },
-        h("div", { class: "ico", style: `background:${COLORS[i % COLORS.length]}` }, ICONS[i % ICONS.length]),
+        h("div", { class: "ico" }, ICONS[i % ICONS.length]),
         h("div", {}, h("div", { class: "name" }, s.name), h("div", { class: "cnt" }, `${s.count} ${pl(s.count, "notatka", "notatki", "notatek")}`))))));
   }
   bar(h("button", { class: "btn", id: "add-subject", onclick: async () => {
@@ -196,12 +197,14 @@ async function viewHome() {
 function accountSheet() {
   const email = api.signedInEmail();
   openSheet((s, close) => {
-    s.append(h("h3", {}, "Konto i dane"),
-      h("p", {}, email ? "Zalogowano jako " + email : "Logowanie jest wymagane tylko do generowania notatek przez AI."),
-      h("p", {}, "Notatki i zdjęcia są zapisane tylko na tym urządzeniu (IndexedDB). Do serwera trafiają wyłącznie zdjęcia wysyłane do opracowania."),
+    s.append(h("h3", {}, "Menu"),
+      email ? h("p", {}, "Zalogowano: " + email) : null,
       h("div", { class: "btns" },
+        h("button", { class: "btn sec", id: "import-file", onclick: () => { close(); importPicker((r) => go("#/s/" + r.subjectId)); } }, "Importuj z pliku"),
+        isStandalone() ? null : h("button", { class: "btn sec", onclick: () => { close(); installSheet(); } }, "Dodaj do ekranu początkowego"),
         email ? h("button", { class: "btn sec", onclick: () => { api.signOut(); close(); toast("Wylogowano"); } }, "Wyloguj") : null,
-        h("button", { class: "btn sec", onclick: close }, "Zamknij")));
+        h("button", { class: "btn", onclick: close }, "Zamknij")),
+      h("p", { class: "fine" }, "Notatki i zdjęcia są zapisane tylko na tym urządzeniu."));
   });
 }
 
@@ -250,7 +253,7 @@ async function viewNote(id) {
   const titleInput = h("input", { class: "titleinput", value: note.title, "aria-label": "Tytuł notatki", enterkeyhint: "done",
     onchange: async (e) => { note.title = e.target.value.trim() || "Bez tytułu"; note.titleSet = true; await save(); } });
   app.append(titleInput);
-  app.append(h("div", { class: "sub" }, `${subject?.name || ""} · ${materials.length} ${pl(materials.length, "strona", "strony", "stron")}`));
+  app.append(h("div", { class: "sub" }, `${subject?.name || ""}`));
 
   const dateInput = h("input", { type: "date", class: "field", id: "lecture-date", value: lectureOf(note), "aria-label": "Data zajęć", style: "width:auto;min-height:40px;padding:4px 10px",
     onchange: async (e) => { if (e.target.value) { note.lectureDate = e.target.value; await save(); toast("Data zajęć: " + fmtLecture(note.lectureDate)); } } });
@@ -288,7 +291,7 @@ async function viewNote(id) {
       mk("📷", "Zrób zdjęcie", { accept: "image/*", capture: "environment", id: "in-camera" }, (f) => addImages(f)),
       mk("🖼️", "Z galerii", { accept: "image/*", multiple: true, id: "in-gallery" }, (f) => addImages(f)),
       mk("📄", "Import PDF", { accept: "application/pdf,.pdf", multiple: true, id: "in-pdf" }, (f) => addPdfs(f))), importStatus);
-    app.append(h("div", { class: "notice warn" }, "Do AI trafiają zdjęcia z tej notatki. Zadbaj, aby nie zawierały danych pozwalających zidentyfikować pacjentów (twarze, nazwiska, numery)."));
+    app.append(h("p", { class: "fine" }, "🔒 Nie dołączaj zdjęć z danymi pacjentów."));
 
     async function addImages(files) {
       let n = 0;
@@ -352,8 +355,8 @@ async function viewNote(id) {
         h("b", {}, running ? "Opracowuję materiały…" : err ? "Przetwarzanie przerwane" : "Wstrzymano"),
         h("div", { class: "progress" }, h("i", { style: `width:${Math.round((done / gen.chunks.length) * 100)}%` })),
         h("ul", { class: "steps" }, ...gen.chunks.map((c, i) => h("li", {}, c.status === "done" ? "✓" : c.status === "running" ? "⏳" : c.status === "error" ? "⚠️" : "○",
-          `Część ${i + 1} (strony ${c.ids[0].n}–${c.ids[c.ids.length - 1].n})`, c.error ? h("span", { class: "m", style: "color:#a1160c" }, " — " + c.error) : null))),
-        err ? h("div", { class: "notice err", style: "margin-top:10px" }, "Materiały zostały zachowane. Ukończone części nie będą wysyłane ponownie.") : null));
+          `Część ${i + 1} (strony ${c.ids[0].n}–${c.ids[c.ids.length - 1].n})`, c.error ? h("details", { class: "errd" }, h("summary", {}, "Nie udało się, szczegóły"), c.error) : null))),
+        err ? h("div", { class: "notice err", style: "margin-top:10px" }, "Materiały są bezpieczne. Ukończone części nie zostaną wysłane ponownie.") : null));
     };
     if (note.gen && note.gen.sig === api.signature(materials)) paintProgress(note.gen);
 
@@ -375,7 +378,7 @@ async function viewNote(id) {
         if (!(await confirmSheet({ title: "Nadpisać notatkę?", text: "Ręczne poprawki w notatce i transkrypcji zostaną zastąpione nowym wynikiem.", ok: "Wygeneruj ponownie", danger: true }))) return;
       let consent = false; try { consent = localStorage.getItem("trycho.consent"); } catch (_) {}
       if (!consent) {
-        const ok = await confirmSheet({ title: "Wysłać zdjęcia do AI?", text: "Zdjęcia zostaną wysłane do Twojego prywatnego backendu i modelu Gemini w Vertex AI. Upewnij się, że nie zawierają danych pozwalających zidentyfikować pacjentów.", ok: "Rozumiem, generuj" });
+        const ok = await confirmSheet({ title: "Wysłać zdjęcia do AI?", text: "Zdjęcia zostaną wysłane do prywatnego opracowania przez AI. Upewnij się, że nie zawierają danych pacjentów.", ok: "Rozumiem, generuj" });
         if (!ok) return;
         try { localStorage.setItem("trycho.consent", "1"); } catch (_) {}
       }
@@ -403,17 +406,27 @@ async function viewNote(id) {
 
   /* --- Notatka do nauki --- */
   function noteTabView() {
-    const editBtn = h("button", { class: "btn sm sec", id: "toggle-edit", onclick: () => { editing = !editing; render(); } }, editing ? "✓ Gotowe" : "✎ Edytuj");
-    const tools = h("div", { style: "display:flex;gap:8px;margin-bottom:12px" }, editBtn,
-      h("button", { class: "btn sm sec", id: "font-toggle", onclick: () => actionSheet("Układ i czcionka notatki oraz PDF", [
+    const editBtn = h("button", { class: "btn sm" + (editing ? "" : " sec"), id: "toggle-edit", onclick: () => { editing = !editing; rawMode = false; render(); } }, editing ? "✓ Gotowe" : "✎ Edytuj");
+    const tools = h("div", { style: "display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap" }, editBtn,
+      h("button", { class: "btn sm sec", id: "font-toggle", onclick: () => actionSheet("Wygląd notatki i PDF", [
         { label: (note.font !== "hand" && note.font !== "study" ? "✓ " : "") + "Times (szeryfowa, domyślna)", run: async () => { note.font = "serif"; await save(); render(); } },
         { label: (note.font === "study" ? "✓ " : "") + "Zeszyt: Kalam, etykiety na marginesie, bordowe nagłówki", run: async () => { note.font = "study"; await save(); render(); } },
         { label: (note.font === "hand" ? "✓ " : "") + "Pismo odręczne (Kalam, tytuły i tabele Times)", run: async () => { note.font = "hand"; await save(); render(); } },
-      ]) }, "Aa Układ"),
-      editing ? h("button", { class: "btn sm sec", id: "insert-fig", onclick: () => figureSheet(ta) }, "🖼 Wstaw ilustrację") : null);
+      ]) }, "Aa  Wygląd"),
+      editing ? h("button", { class: "btn sm sec", id: "toggle-raw", onclick: () => { try { currentEditor?.flush(); } catch (_) {} rawMode = !rawMode; render(); } }, rawMode ? "▦ Bloki" : "</> Tekst") : null,
+      editing && rawMode ? h("button", { class: "btn sm sec", id: "insert-fig", onclick: () => figureSheet(ta) }, "🖼 Ilustracja") : null);
     app.append(tools);
     let ta;
-    if (editing) {
+    if (editing && !rawMode) {
+      const ed = mountEditor({
+        md: note.body || "", layout: note.font, figure: figureResolver, toast,
+        sheet: (title, items) => actionSheet(title, items), confirm: confirmSheet,
+        askFigure: (mdText, pos) => figureSheet({ value: mdText, selectionStart: pos }),
+        onChange: async (m) => { if (m === note.body) return; note.body = m; note.edited = true; await save(); },
+      });
+      currentEditor = ed;
+      app.append(ed.el);
+    } else if (editing) {
       ta = h("textarea", { class: "editor", id: "body-editor", spellcheck: "true", lang: "pl", "aria-label": "Treść notatki" });
       ta.value = note.body || "";
       let t;
@@ -480,6 +493,7 @@ async function viewNote(id) {
         const pos = ta ? ta.selectionStart : cur.length;
         note.body = cur.slice(0, pos) + text + cur.slice(pos);
         note.edited = true;
+        currentEditor = null;
         await save(); close(); toast("Wstawiono ilustrację"); render();
       };
       s.append(h("h3", {}, "Wstaw ilustrację"), h("p", {}, "Wybierz zdjęcie, a potem przeciągnij palcem po obrazie, aby zaznaczyć fragment (schemat, wykres). Bez zaznaczenia zostanie wstawione całe zdjęcie."),

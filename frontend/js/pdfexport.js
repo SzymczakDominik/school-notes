@@ -1,6 +1,7 @@
 // Eksport PDF (jsPDF + czcionka Liberation Serif (zamiennik Times New Roman) z polskimi znakami). Układ wielostronicowy A4.
 import { parse } from "./md.js";
 import { cropBlob } from "./imaging.js";
+import { diagramSvg, svgToJpeg } from "./diagram.js";
 
 const FONT_SETS = {
   serif: { family: "LibSerif", scale: 1, files: [
@@ -43,7 +44,7 @@ export async function buildPdf(opts) {
   const PW = 210, PH = 297, M = 18, TOP = 22, BOT = 20, CW = PW - 2 * M;
   let y = TOP;
   const hlMode = () => study && cur === BODY;
-  const font = (b, i) => { if (hlMode()) { b = false; i = false; } doc.setFont(cur, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal"); };
+  const font = (b, i, g) => { if (hlMode() && !g) { b = false; i = false; } doc.setFont(g ? SERIF : cur, b && i ? "bolditalic" : b ? "bold" : i ? "italic" : "normal"); };
   const newPage = () => { doc.addPage(); y = TOP; };
   const need = (h) => { if (y + h > PH - BOT) newPage(); };
   const COLOR = { text: [28, 28, 30], warn: [176, 96, 0], muted: [110, 110, 115], blue: [10, 102, 214] };
@@ -52,11 +53,15 @@ export async function buildPdf(opts) {
   function wrap(runs, size, width) {
     doc.setFontSize(size);
     const toks = [];
-    for (const r of runs) for (const part of r.t.replace(/⁺/g, "+").replace(/⁻/g, "−").replace(/✓/g, "+").split(/(\s+)/)) if (part !== "") toks.push({ ...r, t: part });
+    for (const r of runs) for (const part of r.t.replace(/⁺/g, "+").replace(/⁻/g, "−").replace(/✓/g, "+").split(/(\s+)/)) if (part !== "") {
+      // znaki spoza Kalam (greka, indeksy, strzałki) — z czcionki szeryfowej
+      if (hlMode() && /[\u0370-\u03ff\u2190-\u21ff\u2080-\u2089]/.test(part)) { for (const pc of part.split(/([\u0370-\u03ff\u2190-\u21ff\u2080-\u2089]+)/)) if (pc !== "") toks.push({ ...r, t: pc, g: /[\u0370-\u03ff\u2190-\u21ff\u2080-\u2089]/.test(pc) }); }
+      else toks.push({ ...r, t: part });
+    }
     const lines = [[]];
     let x = 0;
     for (const tk of toks) {
-      font(tk.b, tk.i);
+      font(tk.b, tk.i, tk.g);
       const w = doc.getTextWidth(tk.t);
       const isSpace = /^\s+$/.test(tk.t);
       if (x + w > width && !isSpace && lines[lines.length - 1].length) { lines.push([]); x = 0; }
@@ -80,7 +85,7 @@ export async function buildPdf(opts) {
     let x = x0;
     doc.setFontSize(size);
     for (const tk of line) {
-      font(tk.b || base.b, tk.i || base.i);
+      font(tk.b || base.b, tk.i || base.i, tk.g);
       const c = tk.w ? COLOR.warn : base.color || COLOR.text;
       const tw = doc.getTextWidth(tk.t);
       if (hlMode() && (tk.b || base.b) && !base.nohl) { const sz = size * 0.3528; doc.setFillColor(...HL); doc.rect(x, baseY - 0.28 * sz, tw, 0.5 * sz, "F"); }
@@ -104,7 +109,7 @@ export async function buildPdf(opts) {
   doc.setTextColor(...COLOR.muted); font(false, false); doc.setFontSize(9);
   if (study) {
     doc.setFontSize(11); doc.setFont(SERIF, "italic"); doc.setTextColor(...COLOR.muted);
-    doc.text(opts.lectureShort ? "Wykład z dnia " + opts.lectureShort : "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 1.5); y += 7;
+    doc.text(opts.lectureShort ? "Wykład z dnia " + opts.lectureShort : "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 3.2); y += 9;
     doc.setDrawColor(...BORD); doc.setLineWidth(0.5); doc.line(M, y, PW - M, y); doc.setLineWidth(0.2); y += 5;
   } else {
   doc.text((opts.lecture ? "Zajęcia: " + opts.lecture + "  ·  " : "") + "Wygenerowano: " + (opts.date || new Date().toLocaleDateString("pl-PL")), M, y + 1.5); y += 7;
@@ -116,7 +121,7 @@ export async function buildPdf(opts) {
     if (b.type === "h") {
       const size = [0, 17, 15, 13, 12][b.level] || 12;
       y += b.level <= 2 ? 3 : 1.5;
-      need(size * 0.3528 * 2.5);
+      need(b.level <= 3 ? 30 : 12);
       cur = SERIF;
       if (study && b.level === 2) {
         const lines = wrap(b.runs.map((r) => ({ ...r, b: true })), size, CW - 5), st = size * 0.3528 * 1.3;
@@ -183,10 +188,18 @@ export async function buildPdf(opts) {
       y += 1.5;
     } else if (b.type === "table") {
       cur = SERIF; drawTable(b); cur = BODY;
+    } else if (b.type === "svg") {
+      const d = diagramSvg(b.kind, b.labels), img = await svgToJpeg(d.svg, d.w, d.h, 2);
+      let w = CW * ((b.width || 80) / 100), h = (w * d.h) / d.w;
+      const maxH = PH - TOP - BOT - 12;
+      if (h > maxH) { h = maxH; w = (h * d.w) / d.h; }
+      need(h + 3);
+      doc.addImage(await blobToDataUrl(img.blob), "JPEG", M + (CW - w) / 2, y, w, h, undefined, "FAST");
+      y += h + 3;
     } else if (b.type === "fig") {
       const f = await opts.figureFor(b.id);
       if (!f) { paragraph([{ t: `[brak ilustracji ${b.id} — do sprawdzenia]`, w: true }], { size: 9 * SC }); continue; }
-      let w = Math.min(CW, f.w * 0.2646 * (f.w > 1200 ? 0.6 : 0.8)), h = (w * f.h) / f.w;
+      let w = b.width ? CW * (b.width / 100) : Math.min(CW, f.w * 0.2646 * (f.w > 1200 ? 0.6 : 0.8)), h = (w * f.h) / f.w;
       const maxH = PH - TOP - BOT - 12;
       if (h > maxH) { h = maxH; w = (h * f.w) / f.h; }
       w = Math.min(w, CW);
@@ -207,6 +220,16 @@ export async function buildPdf(opts) {
     const widths = len.map((l) => Math.max(14, (l / sum) * CW));
     const k = CW / widths.reduce((a, b) => a + b, 0);
     for (let i = 0; i < widths.length; i++) widths[i] *= k;
+    // kolumna nie węższa niż najdłuższe słowo
+    const minW = Array.from({ length: cols }, (_, c) => {
+      const words = [t.head[c], ...t.rows.map((r) => r[c] || [])].flatMap((cell) => cell.map((x) => x.t).join("").split(/\s+/));
+      return Math.min(CW * 0.4, Math.max(...words.map((w) => w.length)) * 1.85 + 2 * pad + 1);
+    });
+    for (let pass = 0; pass < 3; pass++) {
+      let deficit = 0, free = 0;
+      widths.forEach((w, i) => { if (w < minW[i]) { deficit += minW[i] - w; widths[i] = minW[i]; } else free += w - minW[i]; });
+      if (deficit > 0 && free > 0) widths.forEach((w, i) => { if (w > minW[i]) widths[i] = w - deficit * ((w - minW[i]) / free); });
+    }
     const drawRow = (cells, head) => {
       const wrapped = cells.map((c, i) => wrap(head ? c.map((r) => ({ ...r, b: true })) : c, size, widths[i] - 2 * pad));
       const h = Math.max(...wrapped.map((l) => l.length), 1) * step + 2 * pad;

@@ -105,7 +105,7 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   await page.click('[data-tab="note"]');
   await page.fill(".titleinput", "Witaminy i dieta — żółć, ząb, źdźbło ŁÓDŹ");
   await page.press(".titleinput", "Tab");
-  await page.click("#toggle-edit");
+  await page.click("#toggle-edit"); await page.click("#toggle-raw");
   await page.waitForSelector("#body-editor");
   await page.fill("#body-editor", (await page.inputValue("#body-editor")) + "\n\n## Dodatek własny\n\nZażółć gęślą jaźń — **ważne**: Ca²⁺, µg, α-tokoferol. Własna uwaga [do weryfikacji].\n");
   await page.click("#toggle-edit");
@@ -113,7 +113,7 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   ok("edycja treści notatki", true);
 
   // wstawienie wykadrowanego fragmentu źródła
-  await page.click("#toggle-edit");
+  await page.click("#toggle-edit"); await page.click("#toggle-raw");
   await page.click("#insert-fig");
   await page.waitForSelector("#cropbox img");
   await page.waitForFunction(() => document.querySelector("#cropbox img").naturalWidth > 0);
@@ -139,8 +139,31 @@ const ok = (name, cond, extra = "") => { results.push([cond ? "OK " : "BŁĄD", 
   ok("czcionka odręczna w podglądzie", await page.isVisible(".doc.hand"));
   await page.reload(); await page.waitForSelector("#lecture-date");
   ok("data zajęć zapisana (18.11.2026)", (await page.inputValue("#lecture-date")) === "2026-11-18");
-  // układ „Zeszyt”
+  // edytor blokowy
   await page.click("#toggle-edit");
+  await page.waitForSelector(".editor-doc .eb");
+  const nBlocks = await page.locator(".editor-doc .eb").count();
+  ok("edytor blokowy pokazuje bloki (" + nBlocks + ")", nBlocks > 5);
+  await page.click(".editor-doc .eb-h2 .ce >> nth=0");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" (edytowano)");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Nowy akapit dopisany w edytorze.");
+  await page.click("#ed-add"); await page.click("#layer >> text=Schemat: cykl");
+  await page.waitForSelector(".editor-doc figure.dg svg");
+  await page.fill(".editor-doc textarea.dgtext", "Anagen\nKatagen\nTelogen");
+  await page.click("#ed-add"); await page.click("#layer >> text=Tabela");
+  await page.waitForSelector(".editor-doc table.etable");
+  await page.click(".eb-table .mini >> text=+ wiersz");
+  await page.screenshot({ path: `${OUT}/06b-edytor.png` });
+  await page.click("#toggle-raw");
+  const raw = await page.inputValue("#body-editor");
+  ok("zmiany z edytora blokowego trafiają do Markdown (tekst, akapit, schemat, tabela)", raw.includes("(edytowano)") && raw.includes("Nowy akapit dopisany w edytorze.") && raw.includes("{{svg:cycle|70|Anagen;Katagen;Telogen}}") && /\| Kolumna 1 \| Kolumna 2 \|/.test(raw));
+  await page.click("#toggle-edit");
+  await page.waitForSelector(".doc figure.dg svg");
+  ok("schemat SVG w podglądzie", (await page.locator(".doc figure.dg svg").count()) === 1);
+  // układ „Zeszyt”
+  await page.click("#toggle-edit"); await page.click("#toggle-raw");
   await page.fill("#body-editor", (await page.inputValue("#body-editor")) + "\n\n## 9. Test układu\n\n**Działanie na skórę i włosy.** Opis działania, **kluczowy termin** i 5 mg.\n\nZwykły akapit bez etykiety.\n");
   await page.click("#toggle-edit");
   await page.click("#font-toggle"); await page.click("text=Zeszyt: Kalam");

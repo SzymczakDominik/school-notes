@@ -69,3 +69,12 @@ node e2e/serve.js                                                               
 - W notatce: `{{fig:ID}}` = ilustracja (wykadrowany fragment lub całe zdjęcie), `> **Uzupełnienie AI:**` = treść spoza zajęć, `[do weryfikacji]` / `[nieczytelne]` są podświetlane.
 - Czcionka PDF: Liberation Serif — wolny, metrycznie zgodny zamiennik Times New Roman z polskimi znakami (licencja w `frontend/fonts/LICENSE-Liberation.txt`). Znaki ⁺ i ⁻ są w PDF zastępowane przez + i −.
 - iOS może usunąć dane stron, z których długo nie korzystasz; zainstalowana aplikacja jest na to odporniejsza, a aplikacja prosi o trwały zapis. Ważne PDF-y warto zachować w Plikach.
+
+## Edytor notatki
+
+Przycisk **✎ Edytuj** otwiera edytor blokowy: każdy akapit, nagłówek, lista, tabela, ilustracja i schemat to osobny blok, który można poprawiać w miejscu.
+- Pasek u góry: **B** (pogrubienie, w układzie Zeszyt jako zakreślacz), *I*, cofnij, dodaj blok, wstaw ilustrację.
+- Aktywny blok ma przyciski: przenieś w górę/w dół, dodaj poniżej, menu (zmiana typu: akapit, akapit z etykietą, sekcja, podsekcja, punkty, numeracja, cytat, komentarz; duplikuj; usuń; dla nagłówka także przeniesienie całej sekcji).
+- Listy: Enter dodaje punkt, pusty punkt kończy listę, Tab wcina. Tabele: dodawanie i usuwanie wierszy i kolumn. Ilustracje: suwak szerokości.
+- **Schematy SVG** (przepływ, cykl, pojęcie z elementami) tworzy się z listy etykiet, skalują się proporcjonalnie i trafiają do PDF.
+- Przycisk **</> Tekst** daje dostęp do surowego Markdown (zaawansowane).
