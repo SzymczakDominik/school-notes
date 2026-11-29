@@ -34,7 +34,7 @@ e2e/        test przebiegu w przeglądarce (Playwright, emulacja iPhone'a)
    Skrypt włącza API, tworzy konto usługi `trycho-api-sa` z rolą `roles/aiplatform.user`, kopiuje `PROJECT_CONTEXT.md` do obrazu i wdraża usługę. Na końcu wypisuje adres (`https://trycho-api-….run.app`).
    - Opcje: `REGION`, `VERTEX_LOCATION` (domyślnie `europe-west4`), `GEMINI_MODEL` (domyślnie `gemini-2.5-pro`). **Sprawdź w dokumentacji Vertex AI, który model Gemini jest aktualnie dostępny w Twoim regionie** (dla nowszych modeli bywa wymagane `VERTEX_LOCATION=global`) i ustaw go w zmiennej.
    - `--allow-unauthenticated` jest celowe: przeglądarka nie może użyć IAM Cloud Run; dostęp chroni weryfikacja tokenu w aplikacji.
-4. Test: `curl https://ADRES/healthz` → `{"ok":true,"mock":false}`.
+4. Test: `curl https://ADRES/health` → `{"ok":true,"mock":false}`.
 
 ## 2. GitHub Pages
 1. Wypchnij repozytorium na GitHub (np. `trycho-notes`). *Settings → Pages → Source: GitHub Actions*.

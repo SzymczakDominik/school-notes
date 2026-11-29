@@ -46,7 +46,7 @@ def _rate_limit(user: str):
     q.append(now)
 
 
-@app.get("/healthz")
+@app.get("/health")
 def healthz():
     return {"ok": True, "mock": os.getenv("MOCK_AI") == "1"}
 
