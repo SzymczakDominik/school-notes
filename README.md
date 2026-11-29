@@ -53,6 +53,12 @@ node e2e/serve.js                                                               
 ```
 `MOCK_AI` i `DEV_AUTH` są ignorowane na Cloud Run (gdy ustawione `K_SERVICE`). Test przeglądarkowy: `NODE_PATH=$(npm root -g) node e2e/flow.js` (wymaga Playwright; w `config.js` wstaw `API_URL` lokalnego backendu i `DEV_AUTH:true`, test robi to sam).
 
+## Przenoszenie notatek iPhone ⇄ iPad i kopia zapasowa
+- Notatka: *⋯ → Eksportuj notatkę do pliku*; cały przedmiot: *⋯ → Eksportuj przedmiot do pliku*. Powstaje plik `.trycho.json` (ze zdjęciami i ilustracjami). Wyślij go AirDropem, zapisz w Plikach lub na iCloud Drive.
+- Na drugim urządzeniu: ekran główny → *Importuj z pliku* i wskaż plik. Ponowny import tej samej notatki dodaje kopię („(kopia)”), niczego nie nadpisuje.
+- Plik służy też jako kopia zapasowa. Gotowe PDF-y możesz otwierać na iPadzie bez importu.
+- Test: `NODE_PATH=$(npm root -g) node e2e/transfer.js`.
+
 ## Uwagi
 - Duże materiały są wysyłane w częściach (po 4 strony). Ukończone części są zapamiętane — „Ponów próbę” wznawia od błędnej, bez utraty zdjęć.
 - Zdjęcia są zmniejszane do 2000 px (JPEG). Obrót zmienia zapisany obraz.

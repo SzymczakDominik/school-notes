@@ -3,6 +3,7 @@ import { renderDom } from "./md.js";
 import { imageFileToMaterial, rotateMaterial, importPdf, cropBlob, rotateRect90 } from "./imaging.js";
 import * as api from "./api.js";
 import { buildPdf } from "./pdfexport.js";
+import { exportBundle, importBundle } from "./transfer.js";
 
 const app = document.getElementById("app");
 const layer = document.getElementById("layer");
@@ -82,6 +83,45 @@ function actionSheet(title, actions) {
   });
 }
 
+async function offerFile(file, title, hint) {
+  const link = URL.createObjectURL(file);
+  routeUrls.push(link);
+  openSheet((s, close) => s.append(h("h3", {}, title), h("p", {}, `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB. ${hint}`),
+    h("div", { class: "btns" },
+      h("button", { class: "btn", id: "file-share", onclick: async () => {
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: file.name });
+          else { const a = h("a", { href: link, download: file.name }); document.body.appendChild(a); a.click(); a.remove(); }
+        } catch (e) { if (e.name !== "AbortError") toast("Nie udało się udostępnić: " + e.message); }
+      } }, "Zapisz / wyślij (AirDrop, Pliki)"),
+      h("a", { class: "btn sec", id: "file-download", href: link, download: file.name, style: "text-decoration:none" }, "Pobierz plik"),
+      h("button", { class: "btn sec", onclick: close }, "Zamknij"))));
+}
+async function runExport(subject, notes, label) {
+  const stop = openSheet((s) => s.append(h("h3", {}, "Przygotowuję plik…"), h("div", { class: "progress" }, h("i", { style: "width:60%" }))));
+  try {
+    const b = await exportBundle(subject, notes, label);
+    stop();
+    await offerFile(b.file, "Plik gotowy ✓", "Na drugim urządzeniu otwórz aplikację i użyj „Importuj z pliku” na ekranie głównym.");
+  } catch (e) { stop(); console.error(e); toast("Eksport nie powiódł się: " + e.message, 5000); }
+}
+function importPicker(onDone) {
+  const input = h("input", { type: "file", accept: ".json,application/json,.trycho.json", style: "display:none", id: "in-import" });
+  input.addEventListener("change", async () => {
+    const f = input.files[0]; input.remove();
+    if (!f) return;
+    const stop = openSheet((s) => s.append(h("h3", {}, "Importuję…"), h("div", { class: "progress" }, h("i", { style: "width:60%" }))));
+    try {
+      const r = await importBundle(f);
+      stop();
+      toast(`Zaimportowano ${r.added} ${pl(r.added, "notatkę", "notatki", "notatek")} do „${r.subjectName}”` + (r.copies ? ` (${r.copies} jako kopie)` : ""), 4500);
+      onDone(r);
+    } catch (e) { stop(); toast(e.message, 5000); }
+  });
+  document.body.appendChild(input);
+  input.click();
+}
+
 /* ---------- stan ---------- */
 let noteTab = null;      // 'materials' | 'note' | 'transcription'
 let editing = false;
@@ -130,7 +170,7 @@ function installSheet() {
 
 async function viewHome() {
   const subjects = await db.listSubjects();
-  app.append(h("div", { class: "nav" }, h("span"), h("button", { class: "btn-text", onclick: accountSheet }, "Konto")),
+  app.append(h("div", { class: "nav" }, h("span"), h("span", {}, h("button", { class: "btn-text", id: "import-file", onclick: () => importPicker((r) => go("#/s/" + r.subjectId)) }, "Importuj z pliku"), h("button", { class: "btn-text", onclick: accountSheet }, "Konto"))),
     h("h1", { class: "large-title" }, "Przedmioty"));
   let hide = false; try { hide = localStorage.getItem("trycho.hideInstall"); } catch (_) {}
   if (!isStandalone() && !hide) {
@@ -171,6 +211,8 @@ async function viewSubject(id) {
   app.append(h("div", { class: "nav" },
     h("button", { class: "btn-text", onclick: () => go("#/") }, "‹ Przedmioty"),
     h("button", { class: "btn-text", "aria-label": "Więcej", onclick: () => actionSheet(subject.name, [
+      { label: "Eksportuj przedmiot do pliku", run: () => runExport(subject, notes, subject.name) },
+      { label: "Importuj z pliku", run: () => importPicker((r) => go("#/s/" + r.subjectId)) },
       { label: "Zmień nazwę przedmiotu", run: async () => { const n = await promptSheet({ title: "Zmień nazwę", value: subject.name }); if (n) { await db.renameSubject(id, n); render(); } } },
       { label: "Usuń przedmiot", danger: true, run: async () => { if (await confirmSheet({ title: "Usunąć przedmiot?", text: `Zostanie usunięty przedmiot „${subject.name}” razem z ${notes.length} ${pl(notes.length, "notatką", "notatkami", "notatkami")} i materiałami. Tej operacji nie można cofnąć.`, ok: "Usuń", danger: true })) { await db.deleteSubject(id); go("#/"); } } },
     ]) }, "⋯")),
@@ -200,6 +242,7 @@ async function viewNote(id) {
     h("button", { class: "btn-text", onclick: () => go("#/s/" + note.subjectId) }, "‹ " + (subject?.name || "Wstecz")),
     h("button", { class: "btn-text", "aria-label": "Więcej", onclick: () => actionSheet(note.title, [
       { label: "Zmień tytuł", run: async () => { const t = await promptSheet({ title: "Tytuł notatki", value: note.title }); if (t) { note.title = t; note.titleSet = true; await save(); render(); } } },
+      { label: "Eksportuj notatkę do pliku (iPad/kopia)", run: () => runExport(subject, [note], note.title) },
       { label: "Usuń notatkę", danger: true, run: async () => { if (await confirmSheet({ title: "Usunąć notatkę?", text: "Notatka i jej materiały zostaną usunięte z tego urządzenia.", ok: "Usuń", danger: true })) { await db.deleteNote(id); go("#/s/" + note.subjectId); } } },
     ]) }, "⋯")));
   const titleInput = h("input", { class: "titleinput", value: note.title, "aria-label": "Tytuł notatki", enterkeyhint: "done",

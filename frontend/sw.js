@@ -3,7 +3,7 @@ const VERSION = "v1";
 const CACHE = "trycho-" + VERSION;
 const SHELL = [
   "./", "index.html", "style.css", "config.js", "manifest.webmanifest",
-  "js/app.js", "js/db.js", "js/md.js", "js/imaging.js", "js/api.js", "js/pdfexport.js",
+  "js/app.js", "js/db.js", "js/md.js", "js/imaging.js", "js/api.js", "js/pdfexport.js", "js/transfer.js",
   "vendor/jspdf.umd.min.js", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs",
   "fonts/LiberationSerif-Regular.ttf", "fonts/LiberationSerif-Bold.ttf", "fonts/LiberationSerif-Italic.ttf", "fonts/LiberationSerif-BoldItalic.ttf",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
