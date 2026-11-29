@@ -1,0 +1,120 @@
+// Minimalny parser Markdown -> bloki. Używany do podglądu (DOM) i do eksportu PDF.
+const MARK = /\[(?:do weryfikacji|nieczytelne|dane pominięte)\]/i;
+
+export function inline(text, base = {}) {
+  const out = [];
+  const re = /(\*\*[^*]+?\*\*|\*[^*\s][^*]*?\*|\[(?:do weryfikacji|nieczytelne|dane pominięte)\])/gi;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push({ ...base, t: text.slice(last, m.index) });
+    const tok = m[0];
+    if (tok.startsWith("**")) out.push(...inline(tok.slice(2, -2), { ...base, b: true }));
+    else if (tok.startsWith("*")) out.push(...inline(tok.slice(1, -1), { ...base, i: true }));
+    else out.push({ ...base, t: tok, w: true });
+    last = m.index + tok.length;
+  }
+  if (last < text.length) out.push({ ...base, t: text.slice(last) });
+  return out.filter((r) => r.t);
+}
+
+const splitRow = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+
+export function parse(md) {
+  const lines = (md || "").replace(/\r/g, "").split("\n");
+  const blocks = [];
+  let para = [];
+  const flush = () => {
+    if (para.length) {
+      const text = para.join(" ").trim();
+      if (text) blocks.push({ type: "p", runs: inline(text), caption: /^Rys\./i.test(text) });
+      para = [];
+    }
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const l = raw.trim();
+    let m;
+    if (!l) { flush(); continue; }
+    if ((m = l.match(/^\{\{fig:([\w.\-]+)\}\}$/))) { flush(); blocks.push({ type: "fig", id: m[1] }); continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { flush(); blocks.push({ type: "h", level: m[1].length, runs: inline(m[2]) }); continue; }
+    if (/^(-{3,}|\*{3,})$/.test(l)) { flush(); blocks.push({ type: "hr" }); continue; }
+    if (l.startsWith("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      flush();
+      const head = splitRow(l);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) { rows.push(splitRow(lines[i])); i++; }
+      i--;
+      blocks.push({ type: "table", head: head.map((c) => inline(c)), rows: rows.map((r) => r.map((c) => inline(c))) });
+      continue;
+    }
+    if (l.startsWith(">")) {
+      flush();
+      const q = [l.replace(/^>\s?/, "")];
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith(">")) { i++; q.push(lines[i].trim().replace(/^>\s?/, "")); }
+      blocks.push({ type: "quote", runs: inline(q.join(" ").trim()) });
+      continue;
+    }
+    if ((m = raw.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)$/))) {
+      flush();
+      const ordered = /\d/.test(m[2]);
+      const item = { level: Math.min(2, Math.floor(m[1].replace(/\t/g, "  ").length / 2)), runs: inline(m[3]), n: ordered ? parseInt(m[2], 10) : null };
+      const prev = blocks[blocks.length - 1];
+      if (prev && prev.type === "list" && prev.ordered === ordered) prev.items.push(item);
+      else blocks.push({ type: "list", ordered, items: [item] });
+      continue;
+    }
+    para.push(l);
+  }
+  flush();
+  return blocks;
+}
+
+function runsToDom(runs, parent) {
+  for (const r of runs) {
+    let node = document.createTextNode(r.t);
+    if (r.w) { const mk = document.createElement("mark"); mk.appendChild(node); node = mk; }
+    if (r.b) { const b = document.createElement("strong"); b.appendChild(node); node = b; }
+    if (r.i) { const e = document.createElement("em"); e.appendChild(node); node = e; }
+    parent.appendChild(node);
+  }
+}
+
+// ctx.figure(id) -> Promise<{url, caption}|null>
+export function renderDom(md, ctx = {}) {
+  const root = document.createElement("div");
+  root.className = "doc";
+  for (const b of parse(md)) {
+    let el;
+    if (b.type === "h") { el = document.createElement("h" + Math.min(4, b.level + 1 > 4 ? 4 : b.level)); runsToDom(b.runs, el); }
+    else if (b.type === "p") { el = document.createElement("p"); if (b.caption) el.className = "cap"; runsToDom(b.runs, el); }
+    else if (b.type === "quote") { el = document.createElement("blockquote"); runsToDom(b.runs, el); }
+    else if (b.type === "hr") el = document.createElement("hr");
+    else if (b.type === "list") {
+      el = document.createElement(b.ordered ? "ol" : "ul");
+      for (const it of b.items) { const li = document.createElement("li"); if (it.level) li.style.marginLeft = it.level * 16 + "px"; runsToDom(it.runs, li); el.appendChild(li); }
+    } else if (b.type === "table") {
+      el = document.createElement("table");
+      const th = el.createTHead().insertRow();
+      b.head.forEach((c) => { const x = document.createElement("th"); runsToDom(c, x); th.appendChild(x); });
+      const tb = el.createTBody();
+      b.rows.forEach((r) => { const tr = tb.insertRow(); r.forEach((c) => { const td = tr.insertCell(); runsToDom(c, td); }); });
+    } else if (b.type === "fig") {
+      el = document.createElement("figure");
+      const img = document.createElement("img");
+      img.alt = "Ilustracja ze źródła";
+      el.appendChild(img);
+      Promise.resolve(ctx.figure && ctx.figure(b.id)).then((f) => {
+        if (f) img.src = f.url; else { img.remove(); el.textContent = "[brak ilustracji: " + b.id + " — do sprawdzenia]"; el.className = "cap"; }
+      });
+    }
+    if (el) root.appendChild(el);
+  }
+  if (!root.childNodes.length) {
+    const p = document.createElement("p");
+    p.className = "cap";
+    p.textContent = "Ta notatka jest jeszcze pusta.";
+    root.appendChild(p);
+  }
+  return root;
+}

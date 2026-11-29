@@ -1,0 +1,35 @@
+name: Publikacja na GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Konfiguracja frontendu (wartości publiczne, nie sekrety)
+        env:
+          API_URL: ${{ vars.API_URL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          cat > frontend/config.js <<CFG
+          window.APP_CONFIG = { API_URL: "${API_URL}", GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID}", DEV_AUTH: false };
+          CFG
+          sed -i "s/const VERSION = \".*\"/const VERSION = \"${GITHUB_SHA::8}\"/" frontend/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend
+      - id: deployment
+        uses: actions/deploy-pages@v4
