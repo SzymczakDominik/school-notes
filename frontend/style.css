@@ -274,5 +274,5 @@ textarea.editor{border-radius:20px;box-shadow:var(--shadow);background:#fffdfb}
 .v-trans .doc{box-shadow:none;padding:0;background:none}
 .titleinput{font-size:clamp(22px,6.2vw,30px);text-overflow:ellipsis}
 
-.tile{margin:22px 0 8px}
-.tile-h{display:flex;align-items:center;justify-content:space-between;padding:0 6px 8px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.pdfs{margin:22px 0 8px}
+.pdfs-h{display:flex;align-items:center;justify-content:space-between;padding:0 6px 8px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}

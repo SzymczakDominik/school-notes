@@ -276,8 +276,8 @@ async function viewSubject(id) {
       h("div", { class: "grow" }, h("div", { class: "t" }, n.title), h("div", { class: "m" }, "Zajęcia: " + fmtLecture(lectureOf(n)))),
       h("span", { class: "pill" + (n.status === "ready" ? " ok" : "") }, n.status === "ready" ? "Gotowa" : "Szkic"), h("span", { class: "chev" }, "›")))));
   const exps = await db.listExports(id);
-  if (exps.length) app.append(h("div", { class: "tile", id: "exports-tile" },
-    h("div", { class: "tile-h" }, h("span", {}, "📄 Wyeksportowane PDF-y"), h("span", { class: "pill" }, String(exps.length))),
+  if (exps.length) app.append(h("div", { class: "pdfs", id: "exports-tile" },
+    h("div", { class: "pdfs-h" }, h("span", {}, "📄 Wyeksportowane PDF-y"), h("span", { class: "pill" }, String(exps.length))),
     h("div", { class: "list" }, ...exps.map((x) => h("button", { class: "row", "data-export": x.id, onclick: () => pdfSheet(x, false, async () => { await db.deleteExport(x.id); toast("Usunięto z listy"); render(); }) },
       h("div", { class: "grow" }, h("div", { class: "t" }, x.title), h("div", { class: "m" }, `Zajęcia: ${fmtLecture(x.lectureDate || db.todayStr())} · ${(x.size / 1024 / 1024).toFixed(1)} MB · ${fmtDate(x.created)}`)),
       h("span", { class: "chev" }, "›"))))));
