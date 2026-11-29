@@ -1,0 +1,27 @@
+name: Wdrożenie backendu (Cloud Run)
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "PROJECT_CONTEXT.md", ".github/workflows/deploy-backend.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: deploy-backend
+jobs:
+  deploy:
+    if: ${{ vars.GCP_PROJECT_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-pool/providers/github
+          service_account: gh-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Wdrożenie
+        run: |
+          cp PROJECT_CONTEXT.md backend/PROJECT_CONTEXT.md
+          # Zmienne środowiskowe (e-mail, klient OAuth, origin) zostają takie, jak ustawił deploy.sh.
+          gcloud run deploy trycho-api --source backend --region europe-west4 --project "${{ vars.GCP_PROJECT_ID }}" \
+            --service-account "trycho-api-sa@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com" --quiet
