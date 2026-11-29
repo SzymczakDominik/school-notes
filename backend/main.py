@@ -93,7 +93,7 @@ def _vertex():
         _client = genai.Client(
             vertexai=True,
             project=os.environ["GOOGLE_CLOUD_PROJECT"],
-            location=os.getenv("VERTEX_LOCATION", "eu"),
+            location=os.getenv("VERTEX_LOCATION", "global"),
         )
     return _client
 

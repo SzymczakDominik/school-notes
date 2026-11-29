@@ -4,7 +4,7 @@
 set -euo pipefail
 : "${PROJECT_ID:?ustaw PROJECT_ID}" "${GOOGLE_CLIENT_ID:?ustaw GOOGLE_CLIENT_ID}" "${ALLOWED_EMAIL:?ustaw ALLOWED_EMAIL}" "${ALLOWED_ORIGINS:?ustaw ALLOWED_ORIGINS}"
 REGION="${REGION:-europe-west4}"          # region Cloud Run
-VERTEX_LOCATION="${VERTEX_LOCATION:-eu}"      # "eu" = multiregion UE; alternatywa: global
+VERTEX_LOCATION="${VERTEX_LOCATION:-global}"      # "global" działa u Google także na kontach z ograniczeniami regionalnymi; alternatywa: eu
 GEMINI_MODEL="${GEMINI_MODEL:-gemini-3.5-flash,gemini-3.8-flash}"   # lista po przecinku; kolejny model jest użyty przy 404
 SERVICE="${SERVICE:-trycho-api}"
 SA="${SERVICE}-sa@${PROJECT_ID}.iam.gserviceaccount.com"

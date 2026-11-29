@@ -24,4 +24,4 @@ jobs:
           cp PROJECT_CONTEXT.md backend/PROJECT_CONTEXT.md
           # Zmienne środowiskowe (e-mail, klient OAuth, origin) zostają takie, jak ustawił deploy.sh.
           gcloud run deploy trycho-api --source backend --region europe-west4 --project "${{ vars.GCP_PROJECT_ID }}" \
-            --service-account "trycho-api-sa@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com" --quiet
+            --service-account "trycho-api-sa@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com" --update-env-vars VERTEX_LOCATION=global --quiet
