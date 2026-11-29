@@ -125,14 +125,25 @@ export async function generate(note, materials, subject, { getToken: gt, onUpdat
       const pages = [];
       for (const { id, n } of ch.ids) pages.push({ n, mime: "image/jpeg", data: await blobToBase64(byId.get(id).blob) });
       let tk = token;
-      try {
-        ch.result = await post("/api/process", {
-          subject, title: note.titleSet ? note.title : "", pages,
-          previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length, lecture_date: lectureLabel(note),
-        }, tk);
-      } catch (e) {
-        if (e.status === 401) { tk = await gt(); ch.result = await post("/api/process", { subject, title: note.titleSet ? note.title : "", pages, previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length, lecture_date: lectureLabel(note) }, tk); }
-        else throw e;
+      const payload = () => ({
+        subject, title: note.titleSet ? note.title : "", pages,
+        previous_headings: headings.slice(-40), chunk_index: ci, chunk_total: note.gen.chunks.length, lecture_date: lectureLabel(note),
+      });
+      const MAX_TRIES = 10;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          try { ch.result = await post("/api/process", payload(), tk); }
+          catch (e) { if (e.status === 401) { tk = await gt(); ch.result = await post("/api/process", payload(), tk); } else throw e; }
+          ch.retry = 0;
+          break;
+        } catch (e) {
+          const fatal = e.status === 400 || e.status === 401 || e.status === 413 || e.status === 404 || navigator.onLine === false || attempt >= MAX_TRIES;
+          if (fatal) throw e;
+          // sporadyczne błędy (403/429/5xx/sieć): ponawiaj automatycznie z rosnącym opóźnieniem
+          ch.retry = attempt; ch.error = null; ch.lastError = e.message;
+          onUpdate(note.gen);
+          await new Promise((r) => setTimeout(r, Math.min(4000 * attempt, 30000)));
+        }
       }
       ch.status = "done";
     } catch (e) {

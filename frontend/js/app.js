@@ -354,10 +354,10 @@ async function viewNote(id) {
       if (!running && !err && done === 0) return prog.replaceChildren();
       if (!running && !err && done === gen.chunks.length) return prog.replaceChildren();
       prog.replaceChildren(h("div", { class: "card" },
-        h("b", {}, running ? "Opracowuję materiały…" : err ? "Przetwarzanie przerwane" : "Wstrzymano"),
+        h("b", {}, running ? (gen.chunks.some((c) => c.retry) ? "Ponawiam próbę automatycznie…" : "Opracowuję materiały…") : err ? "Przetwarzanie przerwane" : "Wstrzymano"),
         h("div", { class: "progress" }, h("i", { style: `width:${Math.round((done / gen.chunks.length) * 100)}%` })),
         h("ul", { class: "steps" }, ...gen.chunks.map((c, i) => h("li", {}, c.status === "done" ? "✓" : c.status === "running" ? "⏳" : c.status === "error" ? "⚠️" : "○",
-          `Część ${i + 1} (strony ${c.ids[0].n}–${c.ids[c.ids.length - 1].n})`, c.error ? h("details", { class: "errd" }, h("summary", {}, "Nie udało się, szczegóły"), c.error) : null))),
+          `Część ${i + 1} (strony ${c.ids[0].n}–${c.ids[c.ids.length - 1].n})` + (c.retry && c.status === "running" ? ` · próba ${c.retry + 1}` : ""), c.error ? h("details", { class: "errd" }, h("summary", {}, "Nie udało się, szczegóły"), c.error) : null))),
         err ? h("div", { class: "notice err", style: "margin-top:10px" }, "Materiały są bezpieczne. Ukończone części nie zostaną wysłane ponownie.") : null));
     };
     if (note.gen && note.gen.sig === api.signature(materials)) paintProgress(note.gen);
