@@ -121,9 +121,13 @@ def _call_gemini(body: ProcessIn) -> ProcessOut:
             return ProcessOut.model_validate(data)
         except Exception as e:  # 429/503/niepoprawny JSON -> ponów z opóźnieniem
             last = e
-            log.warning("Vertex AI próba %d nieudana: %s", attempt + 1, type(e).__name__)
+            log.warning("Vertex AI próba %d nieudana: %s: %s", attempt + 1, type(e).__name__, str(e)[:800])
+            code = getattr(e, "code", None)
+            if code in (400, 401, 403, 404):  # błędy konfiguracji/modelu — ponawianie nic nie da
+                break
             time.sleep(2 * (attempt + 1))
-    raise HTTPException(502, f"Vertex AI nie zwrócił poprawnego wyniku ({type(last).__name__}). Spróbuj ponownie.")
+    msg = str(last)[:300].replace("\n", " ")
+    raise HTTPException(502, f"Vertex AI: {type(last).__name__} — {msg} (model: {model}, region: {os.getenv('VERTEX_LOCATION', 'europe-west4')}).")
 
 
 @app.post("/api/process", response_model=ProcessOut)
