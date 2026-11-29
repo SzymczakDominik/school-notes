@@ -32,7 +32,7 @@ e2e/        test przebiegu w przeglądarce (Playwright, emulacja iPhone'a)
    ./backend/deploy.sh
    ```
    Skrypt włącza API, tworzy konto usługi `trycho-api-sa` z rolą `roles/aiplatform.user`, kopiuje `PROJECT_CONTEXT.md` do obrazu i wdraża usługę. Na końcu wypisuje adres (`https://trycho-api-….run.app`).
-   - Opcje: `REGION`, `VERTEX_LOCATION` (domyślnie `europe-west4`), `GEMINI_MODEL` (domyślnie `gemini-2.5-pro`). **Sprawdź w dokumentacji Vertex AI, który model Gemini jest aktualnie dostępny w Twoim regionie** (dla nowszych modeli bywa wymagane `VERTEX_LOCATION=global`) i ustaw go w zmiennej.
+   - Opcje: `REGION`, `VERTEX_LOCATION` (domyślnie `eu` — multiregion UE; gdy model nie jest tam dostępny, spróbuj `global`), `GEMINI_MODEL` (lista po przecinku, domyślnie `gemini-3.5-flash,gemini-3.8-flash`; przy błędzie 404 backend próbuje kolejny model). Modele Gemini są wycofywane — `gemini-2.5-pro` zwraca 404 po dacie wycofania; aktualną listę sprawdź w dokumentacji Vertex AI („Model versions and lifecycle”).
    - `--allow-unauthenticated` jest celowe: przeglądarka nie może użyć IAM Cloud Run; dostęp chroni weryfikacja tokenu w aplikacji.
 4. Test: `curl https://ADRES/health` → `{"ok":true,"mock":false}`.
 

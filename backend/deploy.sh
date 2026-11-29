@@ -4,8 +4,8 @@
 set -euo pipefail
 : "${PROJECT_ID:?ustaw PROJECT_ID}" "${GOOGLE_CLIENT_ID:?ustaw GOOGLE_CLIENT_ID}" "${ALLOWED_EMAIL:?ustaw ALLOWED_EMAIL}" "${ALLOWED_ORIGINS:?ustaw ALLOWED_ORIGINS}"
 REGION="${REGION:-europe-west4}"          # region Cloud Run
-VERTEX_LOCATION="${VERTEX_LOCATION:-europe-west4}"
-GEMINI_MODEL="${GEMINI_MODEL:-gemini-2.5-pro}"
+VERTEX_LOCATION="${VERTEX_LOCATION:-eu}"      # "eu" = multiregion UE; alternatywa: global
+GEMINI_MODEL="${GEMINI_MODEL:-gemini-3.5-flash,gemini-3.8-flash}"   # lista po przecinku; kolejny model jest użyty przy 404
 SERVICE="${SERVICE:-trycho-api}"
 SA="${SERVICE}-sa@${PROJECT_ID}.iam.gserviceaccount.com"
 
@@ -33,5 +33,5 @@ trap 'rm -f backend/PROJECT_CONTEXT.md' EXIT
 gcloud run deploy "$SERVICE" --source backend --region "$REGION" \
   --service-account "$SA" --allow-unauthenticated \
   --max-instances 2 --memory 1Gi --timeout 300 --concurrency 4 \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=$PROJECT_ID,VERTEX_LOCATION=$VERTEX_LOCATION,GEMINI_MODEL=$GEMINI_MODEL,GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID,ALLOWED_EMAIL=$ALLOWED_EMAIL,ALLOWED_ORIGINS=$ALLOWED_ORIGINS"
+  --set-env-vars "^@^GOOGLE_CLOUD_PROJECT=$PROJECT_ID@VERTEX_LOCATION=$VERTEX_LOCATION@GEMINI_MODEL=$GEMINI_MODEL@GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID@ALLOWED_EMAIL=$ALLOWED_EMAIL@ALLOWED_ORIGINS=$ALLOWED_ORIGINS"
 gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)'

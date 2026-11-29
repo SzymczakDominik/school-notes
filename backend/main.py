@@ -93,7 +93,7 @@ def _vertex():
         _client = genai.Client(
             vertexai=True,
             project=os.environ["GOOGLE_CLOUD_PROJECT"],
-            location=os.getenv("VERTEX_LOCATION", "europe-west4"),
+            location=os.getenv("VERTEX_LOCATION", "eu"),
         )
     return _client
 
@@ -112,20 +112,29 @@ def _call_gemini(body: ProcessIn) -> ProcessOut:
         temperature=0.2,
         max_output_tokens=int(os.getenv("MAX_OUTPUT_TOKENS", "32768")),
     )
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-pro")
+    # Lista modeli po przecinku: gdy pierwszy zwróci 404 (wycofany/niedostępny w regionie), próbujemy kolejny.
+    models = [m.strip() for m in os.getenv("GEMINI_MODEL", "gemini-3.5-flash,gemini-3.8-flash").split(",") if m.strip()]
+    model_idx = 0
+    model = models[0]
     last = None
-    for attempt in range(3):
+    for attempt in range(3 + len(models)):
         try:
+            model = models[model_idx]
             resp = _vertex().models.generate_content(model=model, contents=contents, config=cfg)
             data = json.loads(resp.text)
             return ProcessOut.model_validate(data)
         except Exception as e:  # 429/503/niepoprawny JSON -> ponów z opóźnieniem
             last = e
+            if getattr(e, "code", None) == 404 and model_idx + 1 < len(models):
+                model_idx += 1
+                log.warning("Model %s niedostępny (404), próbuję %s", model, models[model_idx])
+                continue
             log.warning("Vertex AI próba %d nieudana: %s: %s", attempt + 1, type(e).__name__, str(e)[:800])
             code = getattr(e, "code", None)
             if code in (400, 401, 403, 404):  # błędy konfiguracji/modelu — ponawianie nic nie da
                 break
             time.sleep(2 * (attempt + 1))
+    model = models[model_idx]
     msg = str(last)[:300].replace("\n", " ")
     raise HTTPException(502, f"Vertex AI: {type(last).__name__} — {msg} (model: {model}, region: {os.getenv('VERTEX_LOCATION', 'europe-west4')}).")
 

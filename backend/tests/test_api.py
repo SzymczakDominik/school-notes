@@ -78,3 +78,27 @@ def test_prompt_contains_context():
     import prompts
     s = prompts.build_system_instruction()
     assert "Uzupełnienie AI" in s and "[do weryfikacji]" in s
+
+
+def test_model_fallback_on_404(monkeypatch):
+    import types as _t, json as _j
+    monkeypatch.setenv("MOCK_AI", "0")
+    monkeypatch.setenv("GEMINI_MODEL", "old-model,new-model")
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+    calls = []
+
+    class NotFound(Exception):
+        code = 404
+
+    class Models:
+        def generate_content(self, model, contents, config):
+            calls.append(model)
+            if model == "old-model":
+                raise NotFound("404")
+            return _t.SimpleNamespace(text=_j.dumps({"title": "t", "pages": [{"page": 1, "transcription": "x"}], "note_markdown": "n", "figures": [], "to_verify": []}))
+
+    monkeypatch.setattr(main, "_vertex", lambda: _t.SimpleNamespace(models=Models()))
+    monkeypatch.setattr(auth.id_token, "verify_oauth2_token", fake_verify("owner@example.com"))
+    main._hits.clear()
+    r = client.post("/api/process", json=BODY, headers={"Authorization": "Bearer x"})
+    assert r.status_code == 200 and calls == ["old-model", "new-model"]
